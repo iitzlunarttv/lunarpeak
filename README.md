@@ -9,10 +9,10 @@ No account login. No loading spinners. Works completely offline after first load
 1. Install **Path Browser** or **Bluefy** from the iOS App Store (Apple Safari does not implement Web Bluetooth).
 2. Close the official Puffco app (Puffco devices only accept one active Bluetooth connection at a time).
 3. Put your Puffco into pairing mode: **hold the power button until the light pulses blue**.
-4. Open your GitHub Pages link (`https://<your-username>.github.io/<repo-name>/`) in Path Browser or Bluefy.
+4. Open **https://iitzlunarttv.github.io/lunarpeak/** in Path Browser or Bluefy.
 5. Tap **Connect Puffco** and accept the iOS Bluetooth pairing prompt.
 
-> Tip: Append `?demo` (Peak Pro 3DXL) or `?demo=proxy` (New Proxy) to the URL to launch the built-in interactive hardware simulator without a physical device.
+> Tip: Open **https://iitzlunarttv.github.io/lunarpeak/?demo** (Peak Pro 3DXL) or `?demo=proxy` (New Proxy) to launch the built-in interactive hardware simulator without a physical device.
 
 ## What Works Better Than the Official App
 
