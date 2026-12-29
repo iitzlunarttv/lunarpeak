@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="onyx">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0c0d0f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="PeakFlow — Fast, offline-first Web Bluetooth controller for Puffco Peak Pro, 3DXL, and New Proxy on iOS (Path Browser / Bluefy) and desktop." />
+  <title>PeakFlow — Puffco BLE Controller</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Hardware Status Header -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M12 3L20 20H4L12 3Z" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+            <circle cx="12" cy="15.5" r="2" fill="var(--accent)"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-title" id="header-device-name">PeakFlow</h1>
+          <div class="brand-sub" id="header-protocol">Ready to pair • No cloud login</div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="battery-pill mono" id="header-battery" hidden title="Battery level">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="7" width="17" height="10" rx="2"/>
+            <path d="M22 11v2"/>
+          </svg>
+          <span id="header-battery-val">--%</span>
+        </div>
+
+        <button class="connect-pill" id="btn-open-connect" type="button">
+          <span class="status-dot" id="header-status-dot"></span>
+          <span id="header-connect-label">Connect</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="views-wrap">
+      <!-- Quick Connect / iOS Setup Banner (hidden once connected) -->
+      <section class="banner-card" id="connect-banner">
+        <div class="banner-head">
+          <div>
+            <h2 class="banner-title">Direct Bluetooth — Zero Cloud Lag</h2>
+            <p class="banner-desc" id="banner-desc-text">
+              Hold your Puffco button until it pulses blue, then tap Connect. Auto-detects Peak Pro V1/V2, 3DXL, and New Proxy.
+            </p>
+          </div>
+        </div>
+        <div class="banner-actions">
+          <button class="btn btn-primary" id="btn-banner-connect" type="button">Connect Puffco</button>
+          <button class="btn btn-secondary" id="btn-banner-demo" type="button">Try Live Simulator</button>
+          <button class="btn btn-ghost" id="btn-banner-guide" type="button">iPhone Setup</button>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 1: SESSION ==================== -->
+      <section class="view-panel active" id="view-session" aria-label="Session Control">
+        <div class="session-grid">
+          <!-- Left Column: Precision Thermal Dial & Controls -->
+          <div class="card dial-card">
+            <div class="dial-top-row">
+              <span class="chamber-chip" id="dial-chamber-chip">Chamber: —</span>
+              <span class="state-chip" id="dial-state-chip">Standby</span>
+            </div>
+
+            <div class="dial-stage">
+              <svg class="dial-svg" viewBox="0 0 220 220" aria-hidden="true">
+                <!-- 270 degree arc: radius 92, circumference = 578.05, 75% = 433.54 -->
+                <circle class="dial-track" cx="110" cy="110" r="92" stroke-dasharray="433.54 578.05" />
+                <circle class="dial-target-arc" id="dial-target-arc" cx="110" cy="110" r="92" stroke-dasharray="433.54 578.05" stroke-dashoffset="260" />
+                <circle class="dial-live-arc" id="dial-live-arc" cx="110" cy="110" r="92" stroke-dasharray="433.54 578.05" stroke-dashoffset="433.54" />
+              </svg>
+              <div class="dial-center">
+                <div class="dial-temp">
+                  <span id="dial-temp-val">76</span><span class="dial-unit" id="dial-temp-unit">°F</span>
+                </div>
+                <div class="dial-target-line">
+                  <span>Target <strong class="mono" id="dial-target-val">505°F</strong></span>
+                  <span id="dial-vapor-badge" class="slot-vapor-tag">Max</span>
+                </div>
+                <div class="dial-timer" id="dial-timer-val"></div>
+              </div>
+            </div>
+
+            <div class="session-cta-row">
+              <button class="btn btn-primary btn-heat-main" id="btn-heat-toggle" type="button" disabled>
+                Start Heat Cycle
+              </button>
+            </div>
+
+            <div class="boost-strip">
+              <button class="boost-btn" id="btn-boost-temp" type="button" disabled>
+                <span class="boost-val" id="boost-temp-label">+10°F</span>
+                <span class="boost-lbl">Boost Temp</span>
+              </button>
+              <button class="boost-btn" id="btn-boost-time" type="button" disabled>
+                <span class="boost-val" id="boost-time-label">+15s</span>
+                <span class="boost-lbl">Add Time</span>
+              </button>
+              <button class="boost-btn" id="btn-boost-both" type="button" disabled>
+                <span class="boost-val">Combo</span>
+                <span class="boost-lbl">Temp + Time</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Column: 4-Slot Switcher + Live Thermal Graph + Quick Toggles -->
+          <div>
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Heat Profiles</h2>
+                <span class="card-meta" id="slots-meta">Tap to select slot</span>
+              </div>
+              <div class="slots-grid" id="session-slots-grid"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Live Chamber Curve</h2>
+                <span class="card-meta mono" id="chart-power-meta">0.0 W</span>
+              </div>
+              <div class="chart-box">
+                <canvas class="chart-canvas" id="temp-chart"></canvas>
+              </div>
+
+              <div class="quick-row">
+                <button class="quick-tile" id="btn-quick-stealth" type="button" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                  </svg>
+                  <span>Stealth</span>
+                </button>
+                <button class="quick-tile" id="btn-quick-lantern" type="button" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="5"/>
+                    <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+                  </svg>
+                  <span>Lantern</span>
+                </button>
+                <button class="quick-tile" id="btn-quick-chime" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                  </svg>
+                  <span id="quick-chime-label">Chime On</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: PROFILES & VAULT ==================== -->
+      <section class="view-panel" id="view-profiles" aria-label="Heat Profiles and Library">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">On-Device Hardware Slots (1–4)</h2>
+            <span class="card-meta">Tap Edit to customize</span>
+          </div>
+          <div id="device-profiles-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Profile Library</h2>
+            <div class="segmented" role="tablist">
+              <button type="button" class="active" id="subtab-templates" data-lib="templates">Templates</button>
+              <button type="button" id="subtab-vault" data-lib="vault">My Vault</button>
+              <button type="button" id="subtab-pack" data-lib="pack">4-Pack</button>
+            </div>
+          </div>
+
+          <div id="lib-panel-templates"></div>
+
+          <div id="lib-panel-vault" hidden>
+            <div style="display:flex; gap:8px; margin-bottom:12px;">
+              <button class="btn btn-secondary btn-sm" id="btn-export-vault" type="button">Export JSON</button>
+              <button class="btn btn-secondary btn-sm" id="btn-import-vault" type="button">Import JSON</button>
+              <input type="file" id="input-import-vault" accept=".json,application/json" hidden />
+            </div>
+            <div id="vault-list"></div>
+          </div>
+
+          <div id="lib-panel-pack" hidden>
+            <p class="banner-desc" style="margin-bottom:14px;">
+              Auto-generate a balanced 4-slot progression across your preferred low-to-high temperature range and write all 4 slots in one tap.
+            </p>
+            <div class="slider-field">
+              <div class="slider-header">
+                <span class="slider-label">Slot 1 Low Temp</span>
+                <span class="slider-val" id="pack-min-val">465°F</span>
+              </div>
+              <input type="range" id="pack-min-range" min="400" max="540" step="5" value="465" />
+            </div>
+            <div class="slider-field">
+              <div class="slider-header">
+                <span class="slider-label">Slot 4 High Temp</span>
+                <span class="slider-val" id="pack-max-val">545°F</span>
+              </div>
+              <input type="range" id="pack-max-range" min="480" max="640" step="5" value="545" />
+            </div>
+            <div class="slider-field">
+              <div class="slider-header">
+                <span class="slider-label">Session Duration</span>
+                <span class="slider-val" id="pack-time-val">50s</span>
+              </div>
+              <input type="range" id="pack-time-range" min="20" max="120" step="5" value="50" />
+            </div>
+            <div id="pack-preview" class="slots-grid" style="margin:14px 0;"></div>
+            <button class="btn btn-primary btn-block" id="btn-apply-pack" type="button" disabled>
+              Load All 4 Slots to Device
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: LIGHTS & THEMES ==================== -->
+      <section class="view-panel" id="view-lights" aria-label="Mood Lights and App Themes">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Mood Lantern Studio</h2>
+            <span class="card-meta mono" id="lantern-status-meta">Off</span>
+          </div>
+
+          <div class="swatch-grid" id="mood-swatch-grid"></div>
+
+          <div class="setting-row" style="padding-top:4px;">
+            <div>
+              <div class="setting-title">Custom RGB Color</div>
+              <div class="setting-desc">Pick any exact color for the LED ring</div>
+            </div>
+            <input type="color" id="mood-color-picker" value="#f59e0b" style="width:48px;height:36px;border:none;border-radius:10px;background:none;cursor:pointer;" />
+          </div>
+
+          <div style="margin:12px 0;">
+            <div class="slider-label" style="font-size:12px;margin-bottom:8px;">LED Animation</div>
+            <div class="pill-wrap" id="mood-anim-pills"></div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px;">
+            <button class="btn btn-primary" id="btn-lantern-toggle" type="button" disabled>Turn Lantern On</button>
+            <button class="btn btn-secondary" id="btn-apply-active-color" type="button" disabled>Apply to Active Slot</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">LED Brightness &amp; Stealth</h2>
+            <span class="card-meta">4-Zone Peak Pro Control</span>
+          </div>
+
+          <div class="setting-row" style="padding-top:0;">
+            <div>
+              <div class="setting-title">Stealth Mode</div>
+              <div class="setting-desc">Complete LED blackout during sessions</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggle-stealth" disabled />
+              <span class="switch-track"></span>
+            </label>
+          </div>
+
+          <div class="slider-field" style="margin-top:12px;">
+            <div class="slider-header">
+              <span class="slider-label">Master Brightness</span>
+              <span class="slider-val" id="bright-master-val">100%</span>
+            </div>
+            <input type="range" id="bright-master" min="15" max="100" value="100" disabled />
+          </div>
+
+          <div class="bright-zones-grid">
+            <div class="slider-field">
+              <div class="slider-header"><span class="slider-label">Base Ring</span><span class="slider-val" id="bright-0-val">100%</span></div>
+              <input type="range" class="bright-zone" data-zone="0" min="15" max="100" value="100" disabled />
+            </div>
+            <div class="slider-field">
+              <div class="slider-header"><span class="slider-label">Under Glass</span><span class="slider-val" id="bright-1-val">100%</span></div>
+              <input type="range" class="bright-zone" data-zone="1" min="15" max="100" value="100" disabled />
+            </div>
+            <div class="slider-field">
+              <div class="slider-header"><span class="slider-label">Main Logo</span><span class="slider-val" id="bright-2-val">100%</span></div>
+              <input type="range" class="bright-zone" data-zone="2" min="15" max="100" value="100" disabled />
+            </div>
+            <div class="slider-field">
+              <div class="slider-header"><span class="slider-label">Battery Ring</span><span class="slider-val" id="bright-3-val">100%</span></div>
+              <input type="range" class="bright-zone" data-zone="3" min="15" max="100" value="100" disabled />
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Limited-Edition App Themes</h2>
+            <span class="card-meta">Saved locally</span>
+          </div>
+          <div class="themes-grid" id="themes-grid"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: DEVICE & STATS ==================== -->
+      <section class="view-panel" id="view-device" aria-label="Device Telemetry and Settings">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Live Hardware Telemetry</h2>
+            <span class="card-meta mono" id="tele-protocol-badge">—</span>
+          </div>
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <div class="metric-label">Lifetime Dabs</div>
+              <div class="metric-value" id="stat-total-dabs">—</div>
+              <div class="metric-sub" id="stat-dabs-day">— / day</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Dabs Remaining</div>
+              <div class="metric-value" id="stat-dabs-rem">—</div>
+              <div class="metric-sub" id="stat-batt-volts">— V</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Chamber</div>
+              <div class="metric-value" id="stat-chamber">—</div>
+              <div class="metric-sub" id="stat-power">0.0 W</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Trip Odometer</div>
+              <div class="metric-value" id="stat-trip-dabs">—</div>
+              <div class="metric-sub">
+                <button type="button" id="btn-reset-trip" style="color:var(--accent);font-weight:600;font-size:11px;" disabled>Reset trip</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Device &amp; App Preferences</h2>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Temperature Unit</div>
+              <div class="setting-desc">Applies across dial, curves, and profile editor</div>
+            </div>
+            <div class="segmented">
+              <button type="button" id="unit-f" class="active">°F</button>
+              <button type="button" id="unit-c">°C</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">80% Battery Preservation</div>
+              <div class="setting-desc">Caps charging at 80% to extend cell lifespan</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggle-batt-preserve" disabled />
+              <span class="switch-track"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Ready Mode (Power Dock)</div>
+              <div class="setting-desc">Auto-heat a slot when lifted off the Power Dock</div>
+            </div>
+            <select class="select-input" id="select-ready-mode" style="width:auto;min-width:130px;" disabled>
+              <option value="-1">Disabled</option>
+              <option value="0">Slot 1</option>
+              <option value="1">Slot 2</option>
+              <option value="2">Slot 3</option>
+              <option value="3">Slot 4</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Auto-Reconnect Bluetooth</div>
+              <div class="setting-desc">Automatically restores dropped BLE links</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggle-autoreconnect" checked />
+              <span class="switch-track"></span>
+            </label>
+          </div>
+
+          <div class="setting-row" style="flex-direction:column; align-items:stretch;">
+            <div class="setting-title">Device Name</div>
+            <div class="input-inline">
+              <input type="text" class="text-input" id="input-device-name" maxlength="29" placeholder="Peak Pro" disabled />
+              <button class="btn btn-secondary btn-sm" id="btn-save-name" type="button" disabled>Save</button>
+            </div>
+          </div>
+
+          <div class="setting-row" style="flex-direction:column; align-items:stretch; gap:8px;">
+            <div class="setting-title">Hardware Details</div>
+            <div class="mono" style="font-size:12px;color:var(--text-secondary);display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+              <span>Serial: <strong id="info-serial">—</strong></span>
+              <span>FW Git: <strong id="info-fw">—</strong></span>
+              <span>Charge: <strong id="info-charge">—</strong></span>
+              <span>Batt Temp: <strong id="info-btemp">—</strong></span>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px;">
+            <button class="btn btn-secondary" id="btn-sleep-device" type="button" disabled>Sleep Device</button>
+            <button class="btn btn-danger" id="btn-poweroff-device" type="button" disabled>Power Off</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">BLE Diagnostics Console</h2>
+            <button class="btn btn-ghost btn-sm" id="btn-clear-log" type="button">Clear</button>
+          </div>
+          <div class="log-box" id="ble-log-box"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation Tab Bar -->
+    <nav class="tabbar" aria-label="Primary Navigation">
+      <div class="tabbar-inner">
+        <button class="tab-btn active" type="button" data-tab="session" id="tab-session">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 7v5l3 2"/>
+          </svg>
+          <span>Session</span>
+        </button>
+        <button class="tab-btn" type="button" data-tab="profiles" id="tab-profiles">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="4" y1="6" x2="20" y2="6"/>
+            <line x1="4" y1="12" x2="20" y2="12"/>
+            <line x1="4" y1="18" x2="14" y2="18"/>
+            <circle cx="17" cy="18" r="2"/>
+          </svg>
+          <span>Profiles</span>
+        </button>
+        <button class="tab-btn" type="button" data-tab="lights" id="tab-lights">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+          </svg>
+          <span>Lights</span>
+        </button>
+        <button class="tab-btn" type="button" data-tab="device" id="tab-device">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="4" y="4" width="16" height="16" rx="3"/>
+            <path d="M9 9h6v6H9z"/>
+          </svg>
+          <span>Device</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ==================== CONNECT & iOS GUIDE MODAL ==================== -->
+  <div class="modal-backdrop" id="modal-connect" role="dialog" aria-modal="true" aria-labelledby="modal-connect-title">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 class="modal-title" id="modal-connect-title">Connect Puffco (iOS &amp; Desktop)</h2>
+        <button class="icon-btn" type="button" data-close="modal-connect" aria-label="Close">✕</button>
+      </div>
+
+      <ol class="steps-list">
+        <li>
+          <span class="step-num">1</span>
+          <span>On iPhone/iPad, open this GitHub link in <strong>Path Browser</strong> or <strong>Bluefy</strong> (Safari does not support Web Bluetooth).</span>
+        </li>
+        <li>
+          <span class="step-num">2</span>
+          <span>Put your Peak Pro or New Proxy in pairing mode: <strong>hold the power button until the light glows blue</strong>. Close the official Puffco app so Bluetooth is free.</span>
+        </li>
+        <li>
+          <span class="step-num">3</span>
+          <span>Tap <strong>Connect Puffco</strong> below and accept the iOS Bluetooth pairing prompt. PeakFlow automatically unlocks LORAX or Legacy firmware.</span>
+        </li>
+      </ol>
+
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <button class="btn btn-primary btn-block" id="btn-modal-connect" type="button">Connect Puffco (Auto-Detect)</button>
+        <button class="btn btn-secondary btn-block" id="btn-modal-scan-all" type="button">Fallback: Scan All Nearby BLE Devices</button>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <button class="btn btn-ghost btn-sm" id="btn-modal-sim-peak" type="button">Demo: Peak Pro 3DXL</button>
+          <button class="btn btn-ghost btn-sm" id="btn-modal-sim-proxy" type="button">Demo: New Proxy</button>
+        </div>
+        <button class="btn btn-danger btn-block" id="btn-modal-disconnect" type="button" hidden>Disconnect Current Device</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PROFILE EDITOR MODAL ==================== -->
+  <div class="modal-backdrop" id="modal-profile-editor" role="dialog" aria-modal="true" aria-labelledby="modal-editor-title">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 class="modal-title" id="modal-editor-title">Edit Slot 1</h2>
+        <button class="icon-btn" type="button" data-close="modal-profile-editor" aria-label="Close">✕</button>
+      </div>
+
+      <form id="form-profile-editor" style="display:flex; flex-direction:column; gap:14px;">
+        <input type="hidden" id="edit-slot-index" value="0" />
+
+        <div>
+          <label class="slider-label" for="edit-name" style="display:block;font-size:12px;margin-bottom:6px;">Profile Name</label>
+          <input type="text" class="text-input" id="edit-name" maxlength="31" required />
+        </div>
+
+        <div class="slider-field">
+          <div class="slider-header">
+            <span class="slider-label">Temperature</span>
+            <span class="slider-val" id="edit-temp-val">505°F</span>
+          </div>
+          <input type="range" id="edit-temp" min="400" max="644" step="1" value="505" />
+        </div>
+
+        <div class="slider-field">
+          <div class="slider-header">
+            <span class="slider-label">Duration</span>
+            <span class="slider-val" id="edit-time-val">45s</span>
+          </div>
+          <input type="range" id="edit-time" min="15" max="120" step="5" value="45" />
+        </div>
+
+        <div>
+          <div class="slider-label" style="font-size:12px;margin-bottom:8px;">Vapor Control (3D / 3DXL)</div>
+          <div class="pill-wrap" id="edit-vapor-pills"></div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="slider-field">
+            <div class="slider-header">
+              <span class="slider-label">Boost Temp</span>
+              <span class="slider-val" id="edit-btemp-val">+10°F</span>
+            </div>
+            <input type="range" id="edit-btemp" min="0" max="36" step="1" value="10" />
+          </div>
+          <div class="slider-field">
+            <div class="slider-header">
+              <span class="slider-label">Boost Time</span>
+              <span class="slider-val" id="edit-btime-val">+15s</span>
+            </div>
+            <input type="range" id="edit-btime" min="0" max="60" step="5" value="15" />
+          </div>
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+          <div>
+            <div class="slider-label" style="font-size:12px;">Profile LED Color &amp; Mode</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <select class="select-input" id="edit-color-anim" style="width:auto;min-height:36px;padding:4px 10px;font-size:12px;"></select>
+            <input type="color" id="edit-color" value="#f59e0b" style="width:42px;height:36px;border:none;border-radius:8px;background:none;cursor:pointer;" />
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button class="btn btn-secondary" id="btn-editor-save-vault" type="button" style="flex:0.8;">Copy to Vault</button>
+          <button class="btn btn-primary" type="submit" style="flex:1.2;">Write to Device</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== LOAD TO SLOT PICKER MODAL ==================== -->
+  <div class="modal-backdrop" id="modal-slot-picker" role="dialog" aria-modal="true" aria-labelledby="modal-picker-title">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 class="modal-title" id="modal-picker-title">Load Profile Into Slot</h2>
+        <button class="icon-btn" type="button" data-close="modal-slot-picker" aria-label="Close">✕</button>
+      </div>
+      <p class="banner-desc" style="margin-bottom:14px;">
+        Choose which hardware slot (1–4) to replace. The existing profile in that slot is automatically backed up to <strong>My Vault</strong>.
+      </p>
+      <div class="slots-grid" id="picker-slots-grid"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
