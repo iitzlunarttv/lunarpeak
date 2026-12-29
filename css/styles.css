@@ -1,34 +1,35 @@
 /* ==========================================================================
-   PeakFlow — Precision iOS Web Bluetooth Controller Stylesheet
-   Industrial-instrument aesthetic with 6 hardware-inspired themes.
+   LunarPeak — Precision iOS Web Bluetooth Controller Stylesheet
+   Industrial-instrument aesthetic with 7 hardware-inspired themes.
    ========================================================================== */
 
-:root {
-  /* Default Theme: Onyx (Anodized Matte Graphite & Warm Amber) */
-  --bg-app:        #0c0d0f;
-  --bg-surface:    #14161a;
-  --bg-elevated:   #1c1f25;
-  --bg-recessed:   #090a0c;
-  --bg-glass:      rgba(20, 22, 26, 0.86);
+:root,
+[data-theme="lunar"] {
+  /* Default Theme: Lunar (Moonlit Obsidian & Brushed Champagne-Silver) */
+  --bg-app:        #0b0d12;
+  --bg-surface:    #13161e;
+  --bg-elevated:   #1b202b;
+  --bg-recessed:   #080a0e;
+  --bg-glass:      rgba(19, 22, 30, 0.88);
 
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
+  --border-subtle: rgba(235, 240, 250, 0.08);
+  --border-strong: rgba(235, 240, 250, 0.17);
 
-  --text-primary:   #f4f4f5;
-  --text-secondary: #a1a1aa;
-  --text-muted:     #71717a;
+  --text-primary:   #f3f5f8;
+  --text-secondary: #a2aab8;
+  --text-muted:     #6e7787;
 
-  --accent:        #f59e0b;
-  --accent-soft:   rgba(245, 158, 11, 0.14);
-  --accent-ink:    #111214;
+  --accent:        #e2c799;
+  --accent-soft:   rgba(226, 199, 153, 0.15);
+  --accent-ink:    #101217;
 
   --status-ok:     #10b981;
   --status-warn:   #f59e0b;
   --status-danger: #ef4444;
   --status-cool:   #38bdf8;
 
-  --shadow-card:   0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 12px 28px rgba(0, 0, 0, 0.34);
-  --shadow-sheet:  0 -8px 40px rgba(0, 0, 0, 0.55);
+  --shadow-card:   0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 12px 28px rgba(0, 0, 0, 0.38);
+  --shadow-sheet:  0 -8px 40px rgba(0, 0, 0, 0.58);
 
   --radius-sm: 10px;
   --radius-md: 16px;
@@ -41,6 +42,23 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --tabbar-height: 68px;
+}
+
+/* Onyx — Anodized Matte Graphite & Warm Amber */
+[data-theme="onyx"] {
+  --bg-app:        #0c0d0f;
+  --bg-surface:    #14161a;
+  --bg-elevated:   #1c1f25;
+  --bg-recessed:   #090a0c;
+  --bg-glass:      rgba(20, 22, 26, 0.86);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text-primary:   #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-muted:     #71717a;
+  --accent:        #f59e0b;
+  --accent-soft:   rgba(245, 158, 11, 0.14);
+  --accent-ink:    #111214;
 }
 
 /* Pearl — Porcelain Ceramic Light Theme */

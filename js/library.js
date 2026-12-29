@@ -2,7 +2,7 @@
 
 import { fToC, cToF } from './protocol.js';
 
-const VAULT_STORAGE_KEY = 'peakflow.profileVault.v1';
+const VAULT_STORAGE_KEY = 'lunarpeak.profileVault.v1';
 
 export const CONCENTRATE_TEMPLATES = [
   {
@@ -199,7 +199,7 @@ export function buildSteppedPack(minF, maxF, timeSec = 50, is3DXL = true) {
 
 export function exportVaultJson(deviceProfiles = []) {
   const payload = {
-    app: 'PeakFlow',
+    app: 'LunarPeak',
     version: 1,
     exportedAt: new Date().toISOString(),
     deviceSlots: deviceProfiles.map((p) => ({

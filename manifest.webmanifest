@@ -1,11 +1,11 @@
 {
-  "name": "PeakFlow — Puffco BLE Controller",
-  "short_name": "PeakFlow",
+  "name": "LunarPeak — Puffco BLE Controller",
+  "short_name": "LunarPeak",
   "description": "Fast, offline-first Web Bluetooth controller for Puffco Peak Pro, 3DXL, and New Proxy on iOS (Path Browser / Bluefy) and desktop.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0c0d0f",
-  "theme_color": "#0c0d0f",
+  "background_color": "#0b0d12",
+  "theme_color": "#0b0d12",
   "icons": [
     {
       "src": "favicon.svg",

@@ -1,4 +1,4 @@
-# PeakFlow — Fast, Offline-First Puffco BLE Controller for iOS
+# LunarPeak — Fast, Offline-First Puffco BLE Controller for iOS
 
 A lightweight, zero-cloud Web Bluetooth controller for **Puffco Peak Pro (V1, V2, 3DXL)** and **New Proxy** designed specifically for **iPhone & iPad** via **Path Browser** or **Bluefy** (and Chrome/Edge on desktop).
 

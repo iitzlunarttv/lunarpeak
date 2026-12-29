@@ -1,4 +1,4 @@
-name: Deploy PeakFlow to GitHub Pages
+name: Deploy LunarPeak to GitHub Pages
 
 on:
   push:

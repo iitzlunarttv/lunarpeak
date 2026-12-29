@@ -1,4 +1,4 @@
-const CACHE_NAME = 'peakflow-v1.0.0';
+const CACHE_NAME = 'lunarpeak-v1.0.0';
 const CORE_ASSETS = [
   './',
   './index.html',

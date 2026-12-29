@@ -23,22 +23,23 @@ import {
   templateToHardwareProfile,
 } from './library.js';
 
-const PREFS_KEY = 'peakflow.prefs.v1';
+const PREFS_KEY = 'lunarpeak.prefs.v1';
 const DIAL_ARC_LEN = 433.54;
 
 const THEMES = [
-  { id: 'onyx',     name: 'Onyx',     sub: 'Matte Graphite',  bg: '#0c0d0f', accent: '#f59e0b' },
-  { id: 'pearl',    name: 'Pearl',    sub: 'Ceramic Light',   bg: '#f3f1ec', accent: '#b47b38' },
-  { id: 'flourish', name: 'Flourish', sub: 'Anodized Forest', bg: '#0c1410', accent: '#d98a4e' },
-  { id: 'desert',   name: 'Desert',   sub: 'Copper Sand',     bg: '#14110e', accent: '#e07a5f' },
-  { id: 'guardian', name: 'Guardian', sub: 'Titanium Steel',  bg: '#0f1216', accent: '#38bdf8' },
-  { id: 'daybreak', name: 'Daybreak', sub: 'Solar Dusk',      bg: '#101216', accent: '#f97316' },
+  { id: 'lunar',    name: 'Lunar',    sub: 'Moonlit Obsidian', bg: '#0b0d12', accent: '#e2c799' },
+  { id: 'onyx',     name: 'Onyx',     sub: 'Matte Graphite',   bg: '#0c0d0f', accent: '#f59e0b' },
+  { id: 'pearl',    name: 'Pearl',    sub: 'Ceramic Light',    bg: '#f3f1ec', accent: '#b47b38' },
+  { id: 'flourish', name: 'Flourish', sub: 'Anodized Forest',  bg: '#0c1410', accent: '#d98a4e' },
+  { id: 'desert',   name: 'Desert',   sub: 'Copper Sand',      bg: '#14110e', accent: '#e07a5f' },
+  { id: 'guardian', name: 'Guardian', sub: 'Titanium Steel',   bg: '#0f1216', accent: '#38bdf8' },
+  { id: 'daybreak', name: 'Daybreak', sub: 'Solar Dusk',       bg: '#101216', accent: '#f97316' },
 ];
 
 const MOOD_SWATCHES = [
-  '#f59e0b', '#f97316', '#ef4444', '#f43f5e',
-  '#10b981', '#14b8a6', '#38bdf8', '#3b82f6',
-  '#eab308', '#84cc16', '#fb7185', '#f8fafc',
+  '#e2c799', '#f59e0b', '#f97316', '#ef4444',
+  '#f43f5e', '#10b981', '#14b8a6', '#38bdf8',
+  '#3b82f6', '#eab308', '#84cc16', '#f8fafc',
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -49,7 +50,7 @@ let deviceState = null;
 let lastOpState = 'Idle';
 let tempHistory = []; // { t: ms, tempF: number, targetF: number }
 let pendingLoadProfile = null;
-let moodSelectedColor = '#f59e0b';
+let moodSelectedColor = '#e2c799';
 let moodSelectedAnim = 5;
 let editorIntensity = 0.5;
 let toastTimer = null;
@@ -74,13 +75,13 @@ function loadPrefs() {
     const raw = localStorage.getItem(PREFS_KEY);
     return {
       unit: 'F',
-      theme: 'onyx',
+      theme: 'lunar',
       chime: true,
       autoReconnect: true,
       ...(raw ? JSON.parse(raw) : {}),
     };
   } catch {
-    return { unit: 'F', theme: 'onyx', chime: true, autoReconnect: true };
+    return { unit: 'F', theme: 'lunar', chime: true, autoReconnect: true };
   }
 }
 
@@ -239,7 +240,7 @@ function renderAll() {
   const heating = st.operatingState === 'HeatCyclePreheat' || st.operatingState === 'HeatCycleActive';
 
   // Header
-  $('header-device-name').textContent = connected ? st.deviceName : 'PeakFlow';
+  $('header-device-name').textContent = connected ? st.deviceName : 'LunarPeak';
   $('header-protocol').textContent = connected ? st.protocolLabel : 'Ready to pair • No cloud login';
 
   const dot = $('header-status-dot');
@@ -1022,7 +1023,7 @@ function bindEvents() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `peakflow-profiles-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `lunarpeak-profiles-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     showToast('Exported profiles JSON');
