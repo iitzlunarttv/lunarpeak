@@ -19,4 +19,29 @@ contextBridge.exposeInMainWorld('lunarDesktop', {
   },
   pushTelemetry: (payload) => ipcRenderer.send('telemetry-update', payload),
   openOverlayPreview: (url) => ipcRenderer.send('open-overlay-preview', url),
+  openBluetoothSettings: () => ipcRenderer.send('open-bt-settings'),
 });
+
+// Unified Native Apple CoreBluetooth Bridge (bypasses Electron's broken macOS 15-27 Web Bluetooth)
+if (process.platform === 'darwin') {
+  const invokeBle = (cmd, args = {}) => ipcRenderer.invoke('native-ble-cmd', { cmd, ...args });
+
+  contextBridge.exposeInMainWorld('lunarNativeBle', {
+    platform: 'macos',
+    getBluetoothState: () => invokeBle('getState'),
+    startScan: () => invokeBle('startScan'),
+    stopScan: () => invokeBle('stopScan'),
+    connect: (deviceId) => invokeBle('connect', { deviceId }),
+    disconnect: (deviceId) => invokeBle('disconnect', { deviceId }),
+    read: (deviceId, serviceUuid, charUuid) => invokeBle('read', { deviceId, serviceUuid, charUuid }),
+    write: (deviceId, serviceUuid, charUuid, valueBase64, withoutResponse) =>
+      invokeBle('write', { deviceId, serviceUuid, charUuid, valueBase64, withoutResponse: Boolean(withoutResponse) }),
+    subscribe: (deviceId, serviceUuid, charUuid) => invokeBle('subscribe', { deviceId, serviceUuid, charUuid }),
+    openBluetoothSettings: () => ipcRenderer.send('open-bt-settings'),
+    onEvent: (handler) => {
+      const listener = (_event, ev) => handler(ev);
+      ipcRenderer.on('native-ble-event', listener);
+      return () => ipcRenderer.removeListener('native-ble-event', listener);
+    },
+  });
+}

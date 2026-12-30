@@ -388,15 +388,10 @@ async function connectReal({ scanAll = null } = {}) {
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(location.href).catch(() => {});
     }
-    showToast('Open this link in Path Browser or Bluefy (URL copied)');
+    showToast('Install LunarPeak .ipa/.dmg or open in Path Browser / Bluefy');
     openModal('modal-connect');
     return;
   }
-  if (activeDriver === simDriver && simDriver.connected) {
-    await simDriver.disconnect();
-  }
-  activeDriver = bleDriver;
-  bleDriver.autoReconnect = prefs.autoReconnect;
 
   const customInput = $('input-custom-ble-name');
   const customName = (customInput ? customInput.value : prefs.customName || '').trim();
@@ -404,6 +399,18 @@ async function connectReal({ scanAll = null } = {}) {
     prefs.customName = customName;
     savePrefs();
   }
+
+  // Native Apple CoreBluetooth (macOS Desktop & iOS .ipa) — opens instant live scanner modal!
+  if (PuffcoBleDriver.hasNativeCoreBluetooth() && typeof window.__lunarOpenNativeScanner === 'function') {
+    window.__lunarOpenNativeScanner();
+    return;
+  }
+
+  if (activeDriver === simDriver && simDriver.connected) {
+    await simDriver.disconnect();
+  }
+  activeDriver = bleDriver;
+  bleDriver.autoReconnect = prefs.autoReconnect;
 
   $('header-status-dot').className = 'status-dot connecting';
   $('header-connect-label').textContent = 'Pairing…';
@@ -426,6 +433,38 @@ async function connectReal({ scanAll = null } = {}) {
     if (err?.name !== 'NotFoundError') {
       showToast(err.message);
     }
+    handleDisconnected();
+  }
+}
+
+async function connectNativeDevice(deviceId, deviceName) {
+  soundEngine.unlock();
+  if (activeDriver === simDriver && simDriver.connected) {
+    await simDriver.disconnect();
+  }
+  activeDriver = bleDriver;
+  bleDriver.autoReconnect = prefs.autoReconnect;
+
+  $('header-status-dot').className = 'status-dot connecting';
+  $('header-connect-label').textContent = 'Pairing…';
+
+  try {
+    await bleDriver.connect({ nativeDeviceId: deviceId, nativeDeviceName: deviceName });
+    rememberPuffcoDevice({
+      id: deviceId,
+      bleName: deviceName || bleDriver.device?.name || '',
+      hwName: bleDriver.state.deviceName || '',
+    });
+    awardAchievements({
+      connects: { inc: 1 },
+      has3dxl: bleDriver.state.chamberType === '3DXL' ? 1 : 0,
+      lifetimeDabs: { max: Number(bleDriver.state.totalHeatCycles || 0) },
+    });
+    closeModal('modal-connect');
+    closeModal('modal-mac-scanner');
+    showToast(`Connected to ${bleDriver.state.deviceName}`);
+  } catch (err) {
+    showToast(err.message || 'Connection failed');
     handleDisconnected();
   }
 }
@@ -2242,7 +2281,16 @@ function classifyMacBleDevice(device, customQuery, knownDevices) {
     if (k.hwName && nameLower && k.hwName.toLowerCase() === nameLower) return true;
     return false;
   });
-  if (isSaved) return { rank: 4, badge: 'Saved Puffco', highlight: true };
+  if (isSaved) return { rank: 5, badge: 'Saved Puffco', highlight: true };
+
+  if (device.alreadyConnected && device.isPuffcoAdv) {
+    return { rank: 4, badge: 'Paired Puffco', highlight: true };
+  }
+
+  // Hardware-level detection (LORAX/Legacy service UUID or Puffco Company ID 3075) — works with ANY custom name!
+  if (device.isPuffcoAdv) {
+    return { rank: 4, badge: '★ Puffco', highlight: true };
+  }
 
   const customLower = String(customQuery || '').trim().toLowerCase();
   if (customLower && nameLower && nameLower.includes(customLower)) {
@@ -2262,9 +2310,10 @@ function classifyMacBleDevice(device, customQuery, knownDevices) {
 
 function setupDesktopIntegration() {
   const desk = window.lunarDesktop;
-  if (!desk?.isElectron) return;
+  const nativeBle = window.lunarNativeBle;
+  if (!desk?.isElectron && !nativeBle) return;
 
-  if (desk.platform === 'darwin') {
+  if (desk?.platform === 'darwin') {
     document.body.classList.add('platform-mac');
     const guideBtn = $('btn-banner-guide');
     if (guideBtn) guideBtn.textContent = 'Pairing Help';
@@ -2272,9 +2321,31 @@ function setupDesktopIntegration() {
     if (modalTitle) modalTitle.textContent = 'Connect Puffco (macOS)';
     const modalPrimary = $('btn-modal-connect');
     if (modalPrimary) modalPrimary.textContent = 'Scan & Connect Puffco (Any Name)';
+  } else if (nativeBle?.platform === 'ios') {
+    document.body.classList.add('platform-ios-app');
+    const guideBtn = $('btn-banner-guide');
+    if (guideBtn) guideBtn.textContent = 'Pairing Help';
+    const modalTitle = $('modal-connect-title');
+    if (modalTitle) modalTitle.textContent = 'Connect Puffco (iOS Native)';
+    const modalPrimary = $('btn-modal-connect');
+    if (modalPrimary) modalPrimary.textContent = 'Scan & Connect Puffco (Any Name)';
   }
 
-  let latestDevices = [];
+  const deviceMap = new Map();
+  let scanningNative = false;
+
+  const setBtStateUi = (btState) => {
+    const settingsBtn = $('btn-open-bt-settings');
+    if (btState === 'unauthorized') {
+      $('mac-scan-status').textContent = 'Bluetooth permission denied — allow LunarPeak in Privacy & Security → Bluetooth.';
+      if (settingsBtn && typeof nativeBle?.openBluetoothSettings === 'function') settingsBtn.hidden = false;
+    } else if (btState === 'poweredOff') {
+      $('mac-scan-status').textContent = 'Bluetooth is turned OFF — turn Bluetooth ON in Control Center or Settings.';
+      if (settingsBtn && typeof nativeBle?.openBluetoothSettings === 'function') settingsBtn.hidden = false;
+    } else if (btState === 'poweredOn') {
+      if (settingsBtn) settingsBtn.hidden = true;
+    }
+  };
 
   const renderMacScannerList = () => {
     const listEl = $('mac-device-list');
@@ -2286,14 +2357,7 @@ function setupDesktopIntegration() {
     const knownDevices = loadKnownDevices();
     const customPref = (prefs.customName || '').trim();
 
-    // Deduplicate by deviceId while keeping the latest advertised name
-    const byId = new Map();
-    for (const d of latestDevices) {
-      if (!d?.deviceId) continue;
-      byId.set(d.deviceId, d);
-    }
-
-    const enriched = [...byId.values()].map((d) => ({
+    const enriched = [...deviceMap.values()].map((d) => ({
       device: d,
       meta: classifyMacBleDevice(d, customPref, knownDevices),
     }));
@@ -2310,6 +2374,9 @@ function setupDesktopIntegration() {
 
     filtered.sort((a, b) => {
       if (a.meta.rank !== b.meta.rank) return b.meta.rank - a.meta.rank;
+      const rssiA = typeof a.device.rssi === 'number' ? a.device.rssi : -100;
+      const rssiB = typeof b.device.rssi === 'number' ? b.device.rssi : -100;
+      if (rssiA !== rssiB) return rssiB - rssiA;
       return String(a.device.deviceName || '').localeCompare(String(b.device.deviceName || ''));
     });
 
@@ -2318,29 +2385,30 @@ function setupDesktopIntegration() {
     const prevScrollTop = listEl.scrollTop;
 
     if (!filtered.length) {
-      $('mac-scan-status').textContent = totalCount
-        ? `Found ${totalCount} device${totalCount === 1 ? '' : 's'} (${hiddenCount} hidden by filter)`
-        : 'Scanning nearby Bluetooth devices… Hold Peak button ~6s until BLUE.';
+      if (totalCount > 0) {
+        $('mac-scan-status').textContent = `Found ${totalCount} device${totalCount === 1 ? '' : 's'} (${hiddenCount} hidden by filter)`;
+      }
       listEl.innerHTML = `<p class="banner-desc" style="padding:10px 0;">${
         searchLower
           ? `No nearby Bluetooth device matches "${escapeHtml(searchRaw)}". Clear search or uncheck "Hide unnamed".`
-          : 'Searching for named Bluetooth devices… Uncheck "Hide unnamed" to show unnamed BLE IDs too.'
+          : 'Scanning via Native CoreBluetooth… Hold your Peak button ~6s until BLUE (or uncheck "Hide unnamed").'
       }</p>`;
       return;
     }
 
     $('mac-scan-status').textContent =
-      `Showing ${filtered.length} of ${totalCount} device${totalCount === 1 ? '' : 's'} — click your Puffco (any custom name works)`;
+      `Found ${filtered.length} of ${totalCount} Bluetooth device${totalCount === 1 ? '' : 's'} — tap your Puffco to connect`;
 
     listEl.innerHTML = filtered
       .map(({ device: d, meta }) => {
         const name = d.deviceName || 'Unnamed BLE Device';
         const shortId = String(d.deviceId || '').slice(0, 18);
+        const rssiStr = typeof d.rssi === 'number' && d.rssi < 0 && d.rssi > -120 ? ` • ${d.rssi} dBm` : '';
         return `
-          <button type="button" class="mac-device-row ${meta.highlight ? 'is-puffco' : ''}" data-mac-ble-id="${escapeHtml(d.deviceId)}">
+          <button type="button" class="mac-device-row ${meta.highlight ? 'is-puffco' : ''}" data-mac-ble-id="${escapeHtml(d.deviceId)}" data-mac-ble-name="${escapeHtml(name)}">
             <div>
               <div class="mac-device-name">${escapeHtml(name)}</div>
-              <div class="mac-device-id mono">${escapeHtml(shortId)}</div>
+              <div class="mac-device-id mono">${escapeHtml(shortId)}${escapeHtml(rssiStr)}</div>
             </div>
             ${meta.badge ? `<span class="mac-puffco-badge">${escapeHtml(meta.badge)}</span>` : '<span class="card-meta">Connect →</span>'}
           </button>
@@ -2351,14 +2419,26 @@ function setupDesktopIntegration() {
     listEl.scrollTop = prevScrollTop;
   };
 
+  const stopNativeScan = () => {
+    scanningNative = false;
+    if (nativeBle) {
+      nativeBle.stopScan().catch(() => {});
+    }
+  };
+
   const cancelDesktopScan = () => {
-    latestDevices = [];
+    deviceMap.clear();
+    stopNativeScan();
     closeModal('modal-mac-scanner');
-    desk.cancelScan();
+    if (desk?.cancelScan) desk.cancelScan();
   };
 
   $('btn-mac-scan-close')?.addEventListener('click', cancelDesktopScan);
   $('btn-mac-scan-cancel')?.addEventListener('click', cancelDesktopScan);
+  $('btn-open-bt-settings')?.addEventListener('click', () => {
+    if (nativeBle?.openBluetoothSettings) nativeBle.openBluetoothSettings();
+    else if (desk?.openBluetoothSettings) desk.openBluetoothSettings();
+  });
   $('modal-mac-scanner')?.addEventListener('click', (e) => {
     if (e.target.id === 'modal-mac-scanner') cancelDesktopScan();
   });
@@ -2369,29 +2449,82 @@ function setupDesktopIntegration() {
     const row = e.target.closest('[data-mac-ble-id]');
     if (!row) return;
     const id = row.dataset.macBleId;
+    const name = row.dataset.macBleName || '';
+    if (nativeBle && scanningNative) {
+      stopNativeScan();
+      closeModal('modal-mac-scanner');
+      connectNativeDevice(id, name);
+      return;
+    }
     closeModal('modal-mac-scanner');
-    desk.selectDevice(id);
+    desk?.selectDevice(id);
   });
 
-  desk.onDeviceList((devices) => {
-    const scannerModal = $('modal-mac-scanner');
-    const wasOpen = scannerModal?.classList.contains('open');
-    closeModal('modal-connect');
-    openModal('modal-mac-scanner');
-    if (!wasOpen) {
+  if (nativeBle) {
+    nativeBle.onEvent((ev) => {
+      if (!ev) return;
+      if (ev.type === 'state') {
+        setBtStateUi(ev.state);
+      } else if (ev.type === 'device' && scanningNative && ev.device?.deviceId) {
+        const prev = deviceMap.get(ev.device.deviceId);
+        const merged = {
+          ...(prev || {}),
+          ...ev.device,
+          deviceName: ev.device.deviceName || prev?.deviceName || '',
+          isPuffcoAdv: Boolean(ev.device.isPuffcoAdv || prev?.isPuffcoAdv),
+          alreadyConnected: Boolean(ev.device.alreadyConnected || prev?.alreadyConnected),
+        };
+        deviceMap.set(ev.device.deviceId, merged);
+        renderMacScannerList();
+      }
+    });
+
+    window.__lunarOpenNativeScanner = async () => {
+      deviceMap.clear();
+      scanningNative = true;
+      closeModal('modal-connect');
+      openModal('modal-mac-scanner');
       const searchEl = $('mac-scan-search');
       if (searchEl) searchEl.value = '';
-    }
-    latestDevices = Array.isArray(devices) ? devices : [];
-    renderMacScannerList();
-  });
+      $('mac-scan-status').textContent = 'Scanning via Native CoreBluetooth… Hold Peak button ~6s until BLUE.';
+      renderMacScannerList();
 
-  desk.onMenuAction((action) => {
-    if (action === 'open-connect') openModal('modal-connect');
-    else if (action === 'toggle-heat') $('btn-heat-toggle')?.click();
-    else if (action === 'demo-peak') connectSimulator('peakpro');
-    else if (action === 'disconnect') disconnectCurrent();
-  });
+      try {
+        const res = await nativeBle.startScan();
+        if (res?.state) setBtStateUi(res.state);
+      } catch (err) {
+        $('mac-scan-status').textContent = `Bluetooth error: ${err.message}`;
+        appendLog({ time: new Date(), level: 'error', msg: `Native CoreBluetooth scan error: ${err.message}` });
+      }
+    };
+  }
+
+  if (desk?.onDeviceList) {
+    desk.onDeviceList((devices) => {
+      const scannerModal = $('modal-mac-scanner');
+      const wasOpen = scannerModal?.classList.contains('open');
+      closeModal('modal-connect');
+      openModal('modal-mac-scanner');
+      if (!wasOpen) {
+        const searchEl = $('mac-scan-search');
+        if (searchEl) searchEl.value = '';
+      }
+      deviceMap.clear();
+      for (const d of (devices || [])) {
+        if (d?.deviceId) deviceMap.set(d.deviceId, d);
+      }
+      renderMacScannerList();
+    });
+  }
+
+  if (desk?.onMenuAction) {
+    desk.onMenuAction((action) => {
+      if (action === 'open-connect') openModal('modal-connect');
+      else if (action === 'toggle-heat') $('btn-heat-toggle')?.click();
+      else if (action === 'demo-peak') connectSimulator('peakpro');
+      else if (action === 'disconnect') disconnectCurrent();
+    });
+  }
 }
 
 // ---------- Boot ----------

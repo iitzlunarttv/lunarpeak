@@ -132,8 +132,159 @@ export class PuffcoBleDriver {
     this.onState({ ...this.state, profiles: this.state.profiles.map((p) => ({ ...p, color: { ...p.color } })) });
   }
 
+  static hasNativeCoreBluetooth() {
+    return typeof window !== 'undefined' && Boolean(window.lunarNativeBle);
+  }
+
   static isSupported() {
-    return typeof navigator !== 'undefined' && Boolean(navigator.bluetooth && navigator.bluetooth.requestDevice);
+    return (
+      PuffcoBleDriver.hasNativeCoreBluetooth() ||
+      (typeof navigator !== 'undefined' && Boolean(navigator.bluetooth && navigator.bluetooth.requestDevice))
+    );
+  }
+
+  _createNativeDeviceAdapter(nativeBridge, deviceId, deviceName) {
+    const disconnectListeners = new Set();
+    const notifyHandlers = new Map(); // `${svcLower}|${charLower}` -> Set<fn>
+    let unsubEvents = null;
+
+    const toB64 = (buf) => {
+      const bytes = buf instanceof Uint8Array
+        ? buf
+        : ArrayBuffer.isView(buf)
+          ? new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength)
+          : new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    };
+
+    const fromB64 = (b64) => {
+      const bin = atob(b64 || '');
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new DataView(bytes.buffer);
+    };
+
+    const gatt = {
+      connected: false,
+      _services: [],
+      async connect() {
+        const res = await nativeBridge.connect(deviceId);
+        gatt.connected = true;
+        gatt._services = Array.isArray(res?.services) ? res.services : [];
+        if (res?.name && !deviceObj.name) deviceObj.name = res.name;
+
+        if (unsubEvents) {
+          try { unsubEvents(); } catch {}
+        }
+        unsubEvents = nativeBridge.onEvent((ev) => {
+          if (!ev || (ev.deviceId && ev.deviceId !== deviceId)) return;
+          if (ev.type === 'notify') {
+            const key = `${String(ev.serviceUuid || '').toLowerCase()}|${String(ev.charUuid || '').toLowerCase()}`;
+            const set = notifyHandlers.get(key);
+            if (set) {
+              const dv = fromB64(ev.valueBase64 || '');
+              for (const fn of set) {
+                try { fn({ target: { value: dv } }); } catch {}
+              }
+            }
+          } else if (ev.type === 'disconnected') {
+            gatt.connected = false;
+            for (const fn of disconnectListeners) {
+              try { fn(); } catch {}
+            }
+          }
+        });
+        return gatt;
+      },
+      disconnect() {
+        gatt.connected = false;
+        if (unsubEvents) {
+          try { unsubEvents(); } catch {}
+          unsubEvents = null;
+        }
+        nativeBridge.disconnect(deviceId).catch(() => {});
+      },
+      _wrapService(svcMeta) {
+        const svcUuid = String(svcMeta.uuid).toLowerCase();
+        const chars = Array.isArray(svcMeta.characteristics) ? svcMeta.characteristics : [];
+        return {
+          uuid: svcUuid,
+          async getCharacteristic(targetCharUuid) {
+            const wanted = String(targetCharUuid).toLowerCase();
+            const found = chars.find((c) => String(c.uuid).toLowerCase() === wanted);
+            if (!found) {
+              throw new Error(`Characteristic ${wanted} not found in service ${svcUuid}`);
+            }
+            const cUuid = String(found.uuid).toLowerCase();
+            const props = Array.isArray(found.properties) ? found.properties : [];
+            const key = `${svcUuid}|${cUuid}`;
+            const chObj = {
+              uuid: cUuid,
+              properties: {
+                read: props.includes('read'),
+                write: props.includes('write'),
+                writeWithoutResponse: props.includes('writeWithoutResponse'),
+                notify: props.includes('notify') || props.includes('indicate'),
+              },
+              async readValue() {
+                const b64 = await nativeBridge.read(deviceId, svcUuid, cUuid);
+                return fromB64(b64);
+              },
+              async writeValue(val) {
+                const useNoResp = !chObj.properties.write && chObj.properties.writeWithoutResponse;
+                await nativeBridge.write(deviceId, svcUuid, cUuid, toB64(val), useNoResp);
+              },
+              async writeValueWithoutResponse(val) {
+                const useNoResp = chObj.properties.writeWithoutResponse || !chObj.properties.write;
+                await nativeBridge.write(deviceId, svcUuid, cUuid, toB64(val), useNoResp);
+              },
+              async writeValueWithResponse(val) {
+                await nativeBridge.write(deviceId, svcUuid, cUuid, toB64(val), false);
+              },
+              async startNotifications() {
+                await nativeBridge.subscribe(deviceId, svcUuid, cUuid);
+                return chObj;
+              },
+              addEventListener(type, fn) {
+                if (type !== 'characteristicvaluechanged') return;
+                if (!notifyHandlers.has(key)) notifyHandlers.set(key, new Set());
+                notifyHandlers.get(key).add(fn);
+              },
+              removeEventListener(type, fn) {
+                if (type !== 'characteristicvaluechanged') return;
+                notifyHandlers.get(key)?.delete(fn);
+              },
+            };
+            return chObj;
+          },
+        };
+      },
+      async getPrimaryService(targetSvcUuid) {
+        const wanted = String(targetSvcUuid).toLowerCase();
+        const found = gatt._services.find((s) => String(s.uuid).toLowerCase() === wanted);
+        if (!found) throw new Error(`Service ${wanted} not found`);
+        return gatt._wrapService(found);
+      },
+      async getPrimaryServices() {
+        return gatt._services.map((s) => gatt._wrapService(s));
+      },
+    };
+
+    const deviceObj = {
+      id: deviceId,
+      name: deviceName || '',
+      gatt,
+      addEventListener(type, fn) {
+        if (type === 'gattserverdisconnected') disconnectListeners.add(fn);
+      },
+      removeEventListener(type, fn) {
+        if (type === 'gattserverdisconnected') disconnectListeners.delete(fn);
+      },
+    };
+
+    return deviceObj;
   }
 
   _buildFilteredOptions(optionalServices, customName = '') {
@@ -171,10 +322,10 @@ export class PuffcoBleDriver {
     };
   }
 
-  async connect({ scanAll = null, reuseDevice = null, customName = '' } = {}) {
+  async connect({ scanAll = null, reuseDevice = null, customName = '', nativeDeviceId = null, nativeDeviceName = '' } = {}) {
     if (!PuffcoBleDriver.isSupported()) {
       throw new Error(
-        'Web Bluetooth is unavailable in this browser. On iPhone/iPad, open this link inside Path Browser or Bluefy (not Safari).'
+        'Bluetooth is unavailable in this browser. Install LunarPeak (.ipa on iPhone or .dmg on Mac), or open this link inside Path Browser / Bluefy.'
       );
     }
     if (this.connecting) return;
@@ -198,6 +349,9 @@ export class PuffcoBleDriver {
 
       if (reuseDevice) {
         this.device = reuseDevice;
+      } else if (nativeDeviceId && PuffcoBleDriver.hasNativeCoreBluetooth()) {
+        this._log('info', `Connecting via Native CoreBluetooth to "${nativeDeviceName || nativeDeviceId}"...`);
+        this.device = this._createNativeDeviceAdapter(window.lunarNativeBle, nativeDeviceId, nativeDeviceName);
       } else if (useBroadScan) {
         this._log('info', 'Scanning all nearby BLE devices (supports any custom Puffco name)...');
         this.device = await navigator.bluetooth.requestDevice({
@@ -226,7 +380,7 @@ export class PuffcoBleDriver {
       this._log('info', `Connecting GATT to "${this.device.name || 'Puffco'}"...`);
       this.server = await this.device.gatt.connect();
 
-      // Step 1: Trigger OS bonding / encryption (critical for iOS & LORAX!)
+      // Step 1: Trigger OS bonding / encryption (critical for iOS/macOS & LORAX!)
       await this._triggerBonding();
 
       // Step 2: Detect LORAX vs Legacy GATT (case-insensitive for iOS WebBLE bridges)
@@ -244,7 +398,7 @@ export class PuffcoBleDriver {
             this._log('warn', `Services on selected device: ${foundList || 'none'}`);
           } catch {}
           throw new Error(
-            'Selected BLE device does not expose Puffco LORAX or Legacy services. Pick your Peak (often listed as its 12-char MAC address or custom name).'
+            'Selected BLE device does not expose Puffco LORAX or Legacy services. Pick your Peak (often listed as its custom name or 12-char MAC address).'
           );
         }
         await this._initLegacy(legacySvc);
@@ -288,7 +442,7 @@ export class PuffcoBleDriver {
   }
 
   async _triggerBonding() {
-    // Reading an encrypted characteristic prompts iOS / OS Bluetooth to bond & encrypt.
+    // Reading an encrypted characteristic prompts iOS / macOS Bluetooth to bond & encrypt.
     // Without an encrypted link, LORAX silently ignores command frames.
     const probes = [
       [BLE_UUID.otaService, BLE_UUID.otaAppVersion, 'OTA App Version'],
@@ -300,8 +454,8 @@ export class PuffcoBleDriver {
         const svc = await this._findPrimaryService(svcUuid);
         if (!svc) continue;
         const ch = await svc.getCharacteristic(charUuid);
-        this._log('info', `Verifying encrypted link via ${label}...`);
-        const deadline = Date.now() + 12000;
+        this._log('info', `Verifying encrypted BLE link via ${label}...`);
+        const deadline = Date.now() + 14000;
         while (Date.now() < deadline) {
           try {
             await ch.readValue();
@@ -309,7 +463,7 @@ export class PuffcoBleDriver {
             return;
           } catch (readErr) {
             if (!this.server?.connected) throw readErr;
-            await sleep(500);
+            await sleep(600);
           }
         }
       } catch {
@@ -352,27 +506,42 @@ export class PuffcoBleDriver {
       }
     }
 
-    // 1. GetLimits
-    try {
-      const limitsData = await this._loraxRequest(LORAX_OP.GetLimits, new Uint8Array(0), 5000);
-      if (limitsData.length >= 6) {
-        const dv = new DataView(limitsData.buffer, limitsData.byteOffset, limitsData.byteLength);
-        this._maxPayload = dv.getUint16(0, true) || 241;
-        this._log('info', `LORAX limits: maxPayload=${this._maxPayload}`);
-      }
-    } catch (e) {
-      this._log('warn', `GetLimits skipped/timed out (${e.message}); continuing auth...`);
-    }
-
-    // 2. Auth handshake: GetAccessSeed -> SHA-256(secret || seed)[:16] -> UnlockAccess
+    // 1. Auth handshake FIRST: GetAccessSeed -> SHA-256(secret || seed)[:16] -> UnlockAccess
     this._log('info', 'Running LORAX SHA-256 handshake...');
-    const seed = await this._loraxRequest(LORAX_OP.GetAccessSeed, new Uint8Array(0), 6000);
+    let seed;
+    try {
+      seed = await this._loraxRequest(LORAX_OP.GetAccessSeed, new Uint8Array(0), 5000);
+    } catch (firstErr) {
+      if (!this.server?.connected) throw firstErr;
+      // Retry using writeWithResponse in case this OS/firmware requires confirmed writes
+      this._preferWriteWithResponse = true;
+      this._log('warn', `Retrying LORAX handshake with confirmed writes (${firstErr.message})...`);
+      try {
+        seed = await this._loraxRequest(LORAX_OP.GetAccessSeed, new Uint8Array(0), 6000);
+      } catch (retryErr) {
+        throw new Error(
+          'Peak did not answer LORAX handshake. Make sure you accepted the Bluetooth Pair popup, closed the official Puffco app, and put your Peak in blue pairing mode (hold button ~6s).'
+        );
+      }
+    }
     if (seed.length < 16) {
       throw new Error('Device returned an invalid LORAX access seed. Make sure your Puffco is paired in Bluetooth settings.');
     }
     const token = await computeHandshakeToken(AUTH_KEYS_B64.lorax, seed);
     await this._loraxRequest(LORAX_OP.UnlockAccess, token, 6000);
     this._log('ok', 'LORAX handshake unlocked.');
+
+    // 2. GetLimits (post-auth)
+    try {
+      const limitsData = await this._loraxRequest(LORAX_OP.GetLimits, new Uint8Array(0), 4000);
+      if (limitsData.length >= 6) {
+        const dv = new DataView(limitsData.buffer, limitsData.byteOffset, limitsData.byteLength);
+        this._maxPayload = dv.getUint16(0, true) || 241;
+        this._log('info', `LORAX limits: maxPayload=${this._maxPayload}`);
+      }
+    } catch (e) {
+      this._log('warn', `GetLimits skipped (${e.message}); continuing...`);
+    }
 
     // 3. Detect device family: apiSeries 0 = Peak Pro (pikachoid), apiSeries 1 = New Proxy (toad)
     let apiVal = null;

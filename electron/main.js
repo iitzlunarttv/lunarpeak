@@ -3,6 +3,7 @@
 // WebCrypto SHA-256, ES modules, and persistent localStorage work seamlessly.
 
 const { app, BrowserWindow, Menu, ipcMain, shell, session } = require('electron');
+const { spawn } = require('child_process');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -344,6 +345,106 @@ ipcMain.on('open-overlay-preview', (_event, url) => {
   previewWin.loadURL(targetUrl);
 });
 
+ipcMain.on('open-bt-settings', () => {
+  if (process.platform === 'darwin') {
+    shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth').catch(() => {});
+  }
+});
+
+// ---------- Native macOS Swift CoreBluetooth Helper Bridge ----------
+let bleHelperProc = null;
+let bleHelperBuf = '';
+let bleReqSeq = 1;
+const blePending = new Map();
+
+function resolveBleHelperPath() {
+  const candidates = [
+    path.join(process.resourcesPath || '', 'lunar-ble-helper'),
+    path.join(APP_ROOT, 'build', 'lunar-ble-helper'),
+  ];
+  return candidates.find((p) => p && fs.existsSync(p)) || null;
+}
+
+function ensureBleHelper() {
+  if (bleHelperProc && !bleHelperProc.killed) return bleHelperProc;
+  const binPath = resolveBleHelperPath();
+  if (!binPath) {
+    throw new Error('Native CoreBluetooth helper binary not found in app bundle.');
+  }
+
+  const proc = spawn(binPath, [], { stdio: ['pipe', 'pipe', 'pipe'] });
+  bleHelperProc = proc;
+  bleHelperBuf = '';
+
+  proc.stdout.setEncoding('utf8');
+  proc.stdout.on('data', (chunk) => {
+    bleHelperBuf += chunk;
+    let idx;
+    while ((idx = bleHelperBuf.indexOf('\n')) !== -1) {
+      const line = bleHelperBuf.slice(0, idx).trim();
+      bleHelperBuf = bleHelperBuf.slice(idx + 1);
+      if (!line) continue;
+      let msg;
+      try {
+        msg = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (msg.event) {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('native-ble-event', msg);
+        }
+      } else if (msg.reqId && blePending.has(msg.reqId)) {
+        const { resolve, reject, timer } = blePending.get(msg.reqId);
+        clearTimeout(timer);
+        blePending.delete(msg.reqId);
+        if (msg.ok) resolve(msg.data);
+        else reject(new Error(msg.error || 'CoreBluetooth command failed'));
+      }
+    }
+  });
+
+  proc.on('exit', () => {
+    if (bleHelperProc === proc) bleHelperProc = null;
+    for (const [id, entry] of blePending.entries()) {
+      clearTimeout(entry.timer);
+      entry.reject(new Error('Native CoreBluetooth helper exited unexpectedly'));
+      blePending.delete(id);
+    }
+  });
+
+  return proc;
+}
+
+ipcMain.handle('native-ble-cmd', (_event, payload) => {
+  return new Promise((resolve, reject) => {
+    let proc;
+    try {
+      proc = ensureBleHelper();
+    } catch (err) {
+      reject(err);
+      return;
+    }
+    const reqId = `r${bleReqSeq++}`;
+    const timeoutMs = payload?.cmd === 'connect' ? 20000 : 12000;
+    const timer = setTimeout(() => {
+      if (blePending.has(reqId)) {
+        blePending.delete(reqId);
+        reject(new Error(`CoreBluetooth timeout (${payload?.cmd || 'cmd'})`));
+      }
+    }, timeoutMs);
+
+    blePending.set(reqId, { resolve, reject, timer });
+    try {
+      proc.stdin.write(JSON.stringify({ ...payload, reqId }) + '\n');
+    } catch (err) {
+      clearTimeout(timer);
+      blePending.delete(reqId);
+      reject(err);
+    }
+  });
+});
+
 app.whenReady().then(async () => {
   buildAppMenu();
   const port = await startStaticServer();
@@ -363,6 +464,10 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => {
+  if (bleHelperProc) {
+    try { bleHelperProc.kill(); } catch {}
+    bleHelperProc = null;
+  }
   if (localServer) {
     try { localServer.close(); } catch {}
     localServer = null;

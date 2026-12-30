@@ -919,12 +919,15 @@
         </label>
       </div>
       <div class="mac-device-list" id="mac-device-list"></div>
-      <button class="btn btn-secondary btn-block" type="button" id="btn-mac-scan-cancel">Cancel Scan</button>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button class="btn btn-primary btn-block btn-sm" type="button" id="btn-open-bt-settings" hidden>Open Bluetooth Privacy Settings</button>
+        <button class="btn btn-secondary btn-block" type="button" id="btn-mac-scan-cancel">Cancel Scan</button>
+      </div>
     </div>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=2.0.0"></script>
+  <script type="module" src="js/app.js?v=2.1.0"></script>
 </body>
 </html>

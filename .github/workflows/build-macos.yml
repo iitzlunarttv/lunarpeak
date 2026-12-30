@@ -1,4 +1,4 @@
-name: Build macOS App (.dmg & .zip)
+name: Build macOS App (.dmg) & iOS App (.ipa)
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 jobs:
-  build-macos:
+  build-apple:
     runs-on: macos-15-intel
     steps:
       - name: Checkout repository
@@ -21,8 +21,19 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install dependencies
+      - name: Install Node dependencies
         run: npm install --no-audit --no-fund
+
+      - name: Compile Universal Native macOS CoreBluetooth Helper (arm64 + x86_64)
+        run: |
+          swiftc -O -target arm64-apple-macos13.0 electron/macos-ble/LunarBleHelper.swift \
+            -framework CoreBluetooth -framework Foundation -o build/lunar-ble-helper-arm64
+          swiftc -O -target x86_64-apple-macos13.0 electron/macos-ble/LunarBleHelper.swift \
+            -framework CoreBluetooth -framework Foundation -o build/lunar-ble-helper-x64
+          lipo -create build/lunar-ble-helper-arm64 build/lunar-ble-helper-x64 -output build/lunar-ble-helper
+          chmod +x build/lunar-ble-helper
+          rm -f build/lunar-ble-helper-arm64 build/lunar-ble-helper-x64
+          file build/lunar-ble-helper
 
       - name: Build multi-resolution macOS .icns icon
         run: |
@@ -44,42 +55,103 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: npm run build:mac
 
-      - name: List built artifacts
+      - name: Install XcodeGen for native iOS .ipa build
+        run: brew install xcodegen
+
+      - name: Stage web bundle & opaque AppIcon for iOS .ipa
+        run: |
+          rm -rf ios/LunarPeak/Web
+          mkdir -p ios/LunarPeak/Web
+          cp index.html overlay.html favicon.svg manifest.webmanifest ios/LunarPeak/Web/
+          cp -R css js ios/LunarPeak/Web/
+          swift - <<'SWIFT'
+          import Foundation
+          import CoreGraphics
+          import ImageIO
+          import UniformTypeIdentifiers
+
+          let srcURL = URL(fileURLWithPath: "build/icon.png")
+          let dstURL = URL(fileURLWithPath: "ios/LunarPeak/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png")
+          guard let src = CGImageSourceCreateWithURL(srcURL as CFURL, nil),
+                let cgImg = CGImageSourceCreateImageAtIndex(src, 0, nil) else {
+              fatalError("Failed to read build/icon.png")
+          }
+          let size = 1024
+          let cs = CGColorSpaceCreateDeviceRGB()
+          let bitmapInfo = CGImageAlphaInfo.noneSkipLast.rawValue
+          guard let ctx = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: cs, bitmapInfo: bitmapInfo) else {
+              fatalError("Failed to create CGContext")
+          }
+          ctx.setFillColor(red: 11.0/255.0, green: 13.0/255.0, blue: 18.0/255.0, alpha: 1.0)
+          ctx.fill(CGRect(x: 0, y: 0, width: size, height: size))
+          ctx.draw(cgImg, in: CGRect(x: 0, y: 0, width: size, height: size))
+          guard let outImg = ctx.makeImage(),
+                let dest = CGImageDestinationCreateWithURL(dstURL as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+              fatalError("Failed to create output PNG")
+          }
+          CGImageDestinationAddImage(dest, outImg, nil)
+          guard CGImageDestinationFinalize(dest) else {
+              fatalError("Failed to write iOS AppIcon.png")
+          }
+          print("Rendered opaque 1024x1024 iOS AppIcon.png")
+          SWIFT
+
+      - name: Build native iOS LunarPeak.ipa (ARM64, CoreBluetooth)
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          cd ios/LunarPeak
+          xcodegen generate
+          xcodebuild -project LunarPeak.xcodeproj -scheme LunarPeak \
+            -configuration Release -sdk iphoneos -arch arm64 \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            ONLY_ACTIVE_ARCH=NO build
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/LunarPeak.app Payload/
+          mkdir -p ../../dist
+          zip -qry "../../dist/LunarPeak-${VERSION}.ipa" Payload
+          cd ../..
+          ls -lh "dist/LunarPeak-${VERSION}.ipa"
+
+      - name: List all built Apple installers
         run: ls -lh dist/
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: LunarPeak-macOS
+          name: LunarPeak-Apple-Releases
           path: |
             dist/*.dmg
             dist/*.zip
+            dist/*.ipa
 
-      - name: Publish GitHub Release
+      - name: Publish GitHub Release (macOS .dmg + iOS .ipa)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.0.0' }}
-          name: LunarPeak v2.0.0 (${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.0.0' }})
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.1.0' }}
+          name: LunarPeak v2.1.0 — Native CoreBluetooth for macOS & iOS (.dmg + .ipa)
           generate_release_notes: false
           body: |
-            ## LunarPeak v2.0.0 for macOS (macOS 27 Golden Gate, Tahoe, Sequoia & Sonoma)
+            ## LunarPeak v2.1.0 — Native Apple CoreBluetooth (macOS + iOS `.ipa`)
 
-            Built on **Electron 45 (Chromium 156)** with **Achievements & Unlockable Colors/Themes**, **Custom Everything Forge**, **Creator Suite (`@iitzlunarttv` Live OBS Stream Overlay HUD + PNG Flex Cards + Creator Packs)**, **Cooldown/Swab Assistant**, **Chamber Maintenance Tracker**, and **Session History**.
+            ### What's New in v2.1.0
+            - **Native Apple CoreBluetooth Engine on BOTH macOS & iOS:** Replaced Electron's broken macOS 15–27 Web Bluetooth shim with a compiled native Swift `CoreBluetooth` bridge! Now detects Puffco devices by hardware LORAX/Legacy UUID & Company ID (`3075`) even with **any custom name**, surfaces already-paired Peaks instantly, and triggers OS pairing/encryption cleanly.
+            - **Native iOS App (`.ipa`):** Standalone iPhone/iPad app with real native `CoreBluetooth` — no Path Browser or Bluefy required!
+            - Includes all **v2.0.0** features: 18 Achievements & Unlockable Colors/Themes, Custom Everything Forge, `@iitzlunarttv` Creator Suite (Live OBS Stream Overlay HUD + PNG Flex Cards + Creator Packs), Cooldown/Swab Assistant, Chamber Maintenance Tracker, and Session History.
 
-            Download the installer for your Mac below:
-            - **Apple Silicon (macOS 27 Golden Gate / M1 / M2 / M3 / M4 / M5):** `LunarPeak-*-arm64.dmg`
-            - **Intel Mac (macOS 15–26):** `LunarPeak-*-x64.dmg`
+            ### Downloads
+            - **iPhone / iPad (`.ipa` for AltStore, SideStore, Sideloadly, TrollStore, ESign):** `LunarPeak-2.1.0.ipa`
+            - **macOS 27 Golden Gate / Apple Silicon (M1–M5):** `LunarPeak-2.1.0-arm64.dmg`
+            - **macOS Intel (macOS 15–26):** `LunarPeak-2.1.0.dmg`
 
-            ### First-Launch Instructions (macOS 27 Golden Gate / Unsigned Build)
-            1. Open the `.dmg` and drag **LunarPeak** into **Applications**.
-            2. Because this open-source app isn't notarized with a paid Apple Developer ID, macOS Gatekeeper may block the first launch. Either:
-               - Run this single command in **Terminal**:
-                 ```bash
-                 xattr -cr /Applications/LunarPeak.app
-                 ```
-               - **OR** try opening **LunarPeak** once, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
-            3. Allow **Bluetooth** permission when prompted (or toggle **LunarPeak** on under **System Settings → Privacy & Security → Bluetooth**).
-            4. Put your Puffco in pairing mode (hold button ~6s until pulsing **blue**) and click **Connect Puffco** (`⌘K`).
+            ### Quick Install
+            - **macOS (1-line install, skips Gatekeeper popup):**
+              ```bash
+              curl -fsSL https://iitzlunarttv.github.io/lunarpeak/install-mac.sh | bash
+              ```
+            - **iPhone / iPad (`.ipa`):** Download `LunarPeak-2.1.0.ipa` and install via **AltStore**, **SideStore**, **Sideloadly**, **TrollStore**, or **ESign**. Allow Bluetooth permission on first launch, hold your Peak button ~6s until pulsing **blue**, and tap **Connect Puffco**.
           files: |
             dist/*.dmg
             dist/*.zip
+            dist/*.ipa
