@@ -26,12 +26,66 @@ const MIME_TYPES = {
 
 let mainWindow = null;
 let localServer = null;
+let activeServerPort = PREFERRED_PORT;
 let selectBluetoothCallback = null;
+const sseClients = new Set();
+let latestTelemetry = {
+  connected: false,
+  deviceName: 'LunarPeak',
+  chamberType: '3DXL',
+  operatingState: 'Idle',
+  tempText: '76°F',
+  targetText: '505°F',
+  tempPct: 0.15,
+  timerText: '',
+  profileName: 'Live Rosin',
+  ledHex: '#d8b474',
+  totalDabs: 0,
+  battSoc: 0,
+};
+
+function broadcastTelemetry(payload) {
+  latestTelemetry = { ...latestTelemetry, ...payload };
+  const chunk = `data: ${JSON.stringify(latestTelemetry)}\n\n`;
+  for (const res of sseClients) {
+    try {
+      res.write(chunk);
+    } catch {
+      sseClients.delete(res);
+    }
+  }
+}
 
 function startStaticServer() {
   return new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
       const reqPath = decodeURIComponent((req.url || '/').split('?')[0]);
+
+      // Live OBS Browser Source telemetry JSON endpoint
+      if (reqPath === '/api/telemetry') {
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'Access-Control-Allow-Origin': '*',
+        });
+        res.end(JSON.stringify(latestTelemetry));
+        return;
+      }
+
+      // Live OBS Browser Source Server-Sent Events stream
+      if (reqPath === '/api/stream') {
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache',
+          Connection: 'keep-alive',
+          'Access-Control-Allow-Origin': '*',
+        });
+        res.write(`data: ${JSON.stringify(latestTelemetry)}\n\n`);
+        sseClients.add(res);
+        req.on('close', () => sseClients.delete(res));
+        return;
+      }
+
       const safeRel = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
       const fullPath = path.resolve(APP_ROOT, safeRel);
 
@@ -62,7 +116,8 @@ function startStaticServer() {
         // Fallback to any free ephemeral port if 19420 is taken
         server.listen(0, '127.0.0.1', () => {
           localServer = server;
-          resolve(server.address().port);
+          activeServerPort = server.address().port;
+          resolve(activeServerPort);
         });
       } else {
         reject(err);
@@ -71,7 +126,8 @@ function startStaticServer() {
 
     server.listen(PREFERRED_PORT, '127.0.0.1', () => {
       localServer = server;
-      resolve(server.address().port);
+      activeServerPort = server.address().port;
+      resolve(activeServerPort);
     });
   });
 }
@@ -260,6 +316,32 @@ ipcMain.on('ble-cancel-scan', () => {
       cb('');
     } catch {}
   }
+});
+
+// Live OBS Stream Overlay telemetry broadcast & preview window
+ipcMain.on('telemetry-update', (_event, payload) => {
+  if (payload && typeof payload === 'object') {
+    broadcastTelemetry(payload);
+  }
+});
+
+ipcMain.on('open-overlay-preview', (_event, url) => {
+  const targetUrl =
+    typeof url === 'string' && url.startsWith(`http://127.0.0.1:${activeServerPort}/`)
+      ? url
+      : `http://127.0.0.1:${activeServerPort}/overlay.html`;
+  const previewWin = new BrowserWindow({
+    width: 460,
+    height: 260,
+    title: 'LunarPeak OBS Overlay Preview',
+    backgroundColor: '#12151e',
+    alwaysOnTop: true,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  previewWin.loadURL(targetUrl);
 });
 
 app.whenReady().then(async () => {

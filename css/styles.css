@@ -148,6 +148,108 @@
   --accent-ink:    #180d05;
 }
 
+/* Midnight Royal — Unlocked via Night Owl Achievement */
+[data-theme="midnight"] {
+  --bg-app:        #090a16;
+  --bg-surface:    #111328;
+  --bg-elevated:   #191c38;
+  --bg-recessed:   #060710;
+  --bg-glass:      rgba(17, 19, 40, 0.88);
+  --border-subtle: rgba(199, 210, 254, 0.10);
+  --border-strong: rgba(199, 210, 254, 0.22);
+  --text-primary:   #eef2ff;
+  --text-secondary: #a5b4fc;
+  --text-muted:     #6366f1;
+  --accent:        #818cf8;
+  --accent-soft:   rgba(129, 140, 248, 0.18);
+  --accent-ink:    #090a16;
+}
+
+/* Cyber Jade — Unlocked via Vault Curator Achievement */
+[data-theme="cyberjade"] {
+  --bg-app:        #07120f;
+  --bg-surface:    #0d1e19;
+  --bg-elevated:   #132b24;
+  --bg-recessed:   #040b09;
+  --bg-glass:      rgba(13, 30, 25, 0.88);
+  --border-subtle: rgba(167, 243, 208, 0.10);
+  --border-strong: rgba(167, 243, 208, 0.22);
+  --text-primary:   #ecfdf5;
+  --text-secondary: #86efac;
+  --text-muted:     #4d7c6b;
+  --accent:        #10b981;
+  --accent-soft:   rgba(16, 185, 129, 0.18);
+  --accent-ink:    #04130d;
+}
+
+/* Nebula Aurora — Unlocked via Century Club (100 Dabs) */
+[data-theme="nebula"] {
+  --bg-app:        #0b0a14;
+  --bg-surface:    #151226;
+  --bg-elevated:   #1f1a36;
+  --bg-recessed:   #07060d;
+  --bg-glass:      rgba(21, 18, 38, 0.88);
+  --border-subtle: rgba(233, 213, 255, 0.10);
+  --border-strong: rgba(233, 213, 255, 0.22);
+  --text-primary:   #faf5ff;
+  --text-secondary: #c4b5fd;
+  --text-muted:     #7c6c9e;
+  --accent:        #2dd4bf;
+  --accent-soft:   rgba(45, 212, 191, 0.18);
+  --accent-ink:    #061816;
+}
+
+/* Solar Flare — Unlocked via Five Hundred Strong (500 Dabs) */
+[data-theme="solarflare"] {
+  --bg-app:        #140c0a;
+  --bg-surface:    #201310;
+  --bg-elevated:   #2d1a16;
+  --bg-recessed:   #0d0706;
+  --bg-glass:      rgba(32, 19, 16, 0.88);
+  --border-subtle: rgba(254, 215, 170, 0.10);
+  --border-strong: rgba(254, 215, 170, 0.22);
+  --text-primary:   #fff7ed;
+  --text-secondary: #fdba74;
+  --text-muted:     #9a6b54;
+  --accent:        #ff5e5b;
+  --accent-soft:   rgba(255, 94, 91, 0.18);
+  --accent-ink:    #1a0908;
+}
+
+/* Eclipse Crimson — Unlocked via Millennium Legend (1,000 Dabs) */
+[data-theme="eclipse"] {
+  --bg-app:        #0f080a;
+  --bg-surface:    #1a0d11;
+  --bg-elevated:   #261319;
+  --bg-recessed:   #090406;
+  --bg-glass:      rgba(26, 13, 17, 0.90);
+  --border-subtle: rgba(254, 202, 202, 0.10);
+  --border-strong: rgba(254, 202, 202, 0.24);
+  --text-primary:   #fef2f2;
+  --text-secondary: #fca5a5;
+  --text-muted:     #8f5760;
+  --accent:        #ef4444;
+  --accent-soft:   rgba(239, 68, 68, 0.20);
+  --accent-ink:    #1a0506;
+}
+
+/* Creator Gold — Unlocked via Creator Studio */
+[data-theme="creator"] {
+  --bg-app:        #09090b;
+  --bg-surface:    #121216;
+  --bg-elevated:   #1b1b22;
+  --bg-recessed:   #050507;
+  --bg-glass:      rgba(18, 18, 22, 0.90);
+  --border-subtle: rgba(255, 209, 102, 0.12);
+  --border-strong: rgba(255, 209, 102, 0.30);
+  --text-primary:   #fffdf7;
+  --text-secondary: #d4c49c;
+  --text-muted:     #8c7f5f;
+  --accent:        #ffd166;
+  --accent-soft:   rgba(255, 209, 102, 0.18);
+  --accent-ink:    #120e04;
+}
+
 /* ---------- Base & Reset ---------- */
 *, *::before, *::after {
   box-sizing: border-box;
@@ -1397,11 +1499,11 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 .tabbar-inner {
-  max-width: 540px;
+  max-width: 620px;
   margin: 0 auto;
   height: var(--tabbar-height);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
 }
 
 .tab-btn {
@@ -1558,3 +1660,475 @@ input[type="range"]::-webkit-slider-thumb {
   opacity: 1;
   transform: translate(-50%, 0);
 }
+
+/* ==========================================================================
+   v2.0.0 — Custom Everything, Achievements, Creator Studio & Pro Utilities
+   ========================================================================== */
+
+/* Custom Dial Visual Styles & Glow Intensity */
+.dial-live-arc {
+  filter: drop-shadow(0 0 calc(var(--dial-glow, 10px)) var(--accent));
+}
+
+[data-dial-style="segmented"] .dial-track,
+[data-dial-style="segmented"] .dial-live-arc {
+  stroke-linecap: butt;
+}
+
+[data-dial-style="segmented"] .dial-track {
+  stroke-dasharray: 8 6 !important;
+}
+
+[data-dial-style="halo"] .dial-track {
+  stroke-width: 6;
+  opacity: 0.45;
+}
+[data-dial-style="halo"] .dial-live-arc {
+  stroke-width: 14;
+}
+
+[data-dial-style="pulse"] .dial-live-arc {
+  animation: dialPulseGlow 2.2s ease-in-out infinite alternate;
+}
+
+@keyframes dialPulseGlow {
+  from { filter: drop-shadow(0 0 6px var(--accent)); }
+  to   { filter: drop-shadow(0 0 22px var(--accent)); }
+}
+
+/* Custom Corner Radius Overrides */
+[data-radius="sharp"] {
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+}
+
+[data-radius="pill"] {
+  --radius-sm: 14px;
+  --radius-md: 22px;
+  --radius-lg: 28px;
+}
+
+/* Creator Crown Pill in Header */
+.brand-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+#header-device-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.creator-crown-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  flex-shrink: 0;
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-segmented button {
+  min-width: 0;
+  padding: 7px 6px;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Quick Temp Nudge & Cooldown Swab Pill */
+.dial-nudge-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.nudge-btn {
+  min-width: 44px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.nudge-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.nudge-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.nudge-btn:disabled {
+  opacity: 0.35;
+}
+
+.cooldown-pill {
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cooldown-pill.swab-ready {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+}
+
+.cooldown-pill.iso-safe {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+}
+
+/* Studio Rank & Achievement System */
+.rank-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.rank-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rank-emblem {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  flex-shrink: 0;
+}
+
+.rank-name {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.rank-sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.progress-bar-track {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-recessed);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  transition: width 0.35s ease;
+}
+
+.ach-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 720px) {
+  .ach-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.ach-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.ach-card.earned {
+  border-color: var(--accent);
+  background: linear-gradient(135deg, var(--bg-elevated), var(--accent-soft));
+}
+
+.ach-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ach-title {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.ach-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.ach-xp {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-recessed);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.ach-reward-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.ach-reward-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-recessed);
+  border: 1px solid var(--border-subtle);
+  font-weight: 600;
+}
+
+.ach-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Unlockable Colors Grid (Lights + Studio) */
+.unlock-colors-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+}
+
+.unlock-swatch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  text-align: left;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.unlock-swatch:hover:not(.locked) {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.unlock-swatch.locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.unlock-swatch-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.unlock-swatch-name {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.unlock-swatch-sub {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+/* Locked Theme Badge */
+.theme-card.locked {
+  opacity: 0.5;
+  position: relative;
+}
+
+.theme-lock-tag {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* Custom Saved Moods */
+.saved-moods-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.saved-mood-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.saved-mood-chip:hover {
+  border-color: var(--accent);
+}
+
+.saved-mood-del {
+  color: var(--text-muted);
+  font-size: 11px;
+  padding-left: 4px;
+}
+
+/* Creator Studio & OBS Overlay */
+.overlay-preview-frame {
+  width: 100%;
+  height: 190px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-strong);
+  background:
+    linear-gradient(45deg, rgba(255,255,255,0.03) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255,255,255,0.03) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.03) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.03) 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+  overflow: hidden;
+  margin: 12px 0;
+}
+
+.overlay-preview-frame iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+}
+
+.flex-card-preview {
+  width: 100%;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  display: block;
+  margin: 12px 0;
+  background: var(--bg-recessed);
+}
+
+/* Maintenance & Session History */
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  font-size: 12px;
+}
+
+.history-meta {
+  color: var(--text-secondary);
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.color-forge-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.color-forge-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.color-forge-tile input[type="color"] {
+  width: 100%;
+  height: 36px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+

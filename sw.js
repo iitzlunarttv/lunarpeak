@@ -1,12 +1,15 @@
-const CACHE_NAME = 'lunarpeak-v1.2.2';
+const CACHE_NAME = 'lunarpeak-v2.0.0';
 const CORE_ASSETS = [
   './',
   './index.html',
+  './overlay.html',
   './css/styles.css',
   './js/protocol.js',
   './js/ble.js',
   './js/simulator.js',
   './js/library.js',
+  './js/achievements.js',
+  './js/creator.js',
   './js/audio.js',
   './js/app.js',
   './favicon.svg',

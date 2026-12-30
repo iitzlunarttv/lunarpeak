@@ -1,10 +1,19 @@
 // Synthesized Web Audio feedback cues (no external audio files needed)
-// Works cleanly on iOS Path Browser / Bluefy once unlocked by a user gesture.
+// Supports 5 customizable Ready Chime sound packs + achievement fanfare!
+
+export const CHIME_PACKS = [
+  { id: 'lunar',   label: 'Lunar Bell' },
+  { id: 'crystal', label: 'Soft Crystal' },
+  { id: 'sub',     label: 'Sub Bass Pulse' },
+  { id: 'arcade',  label: 'Arcade Coin' },
+  { id: 'zen',     label: 'Zen Bowl' },
+];
 
 class SoundEngine {
   constructor() {
     this.ctx = null;
     this.enabled = true;
+    this.pack = 'lunar';
   }
 
   unlock() {
@@ -19,6 +28,10 @@ class SoundEngine {
 
   setEnabled(flag) {
     this.enabled = Boolean(flag);
+  }
+
+  setPack(packId) {
+    this.pack = CHIME_PACKS.some((p) => p.id === packId) ? packId : 'lunar';
   }
 
   _tone(freq, startOffset, duration, volume = 0.08, type = 'sine') {
@@ -51,14 +64,45 @@ class SoundEngine {
     this._tone(659.25, 0.1, 0.18, 0.07, 'sine');
   }
 
-  playReady() {
-    // Crisp three-note warm chord when chamber reaches target temperature
-    this._tone(587.33, 0, 0.22, 0.09, 'sine');
-    this._tone(739.99, 0.12, 0.24, 0.09, 'sine');
-    this._tone(880.0, 0.24, 0.42, 0.11, 'sine');
-    if (navigator.vibrate) {
-      try { navigator.vibrate([90, 60, 140]); } catch {}
+  _vibrate(pattern) {
+    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    try { navigator.vibrate(pattern); } catch {}
+  }
+
+  playReady(overridePack = null) {
+    const pack = overridePack || this.pack;
+    if (pack === 'crystal') {
+      this._tone(1046.5, 0, 0.22, 0.07, 'sine');
+      this._tone(1318.5, 0.09, 0.26, 0.07, 'sine');
+      this._tone(1567.98, 0.18, 0.45, 0.08, 'triangle');
+    } else if (pack === 'sub') {
+      this._tone(146.83, 0, 0.22, 0.14, 'sine');
+      this._tone(220.0, 0.16, 0.34, 0.13, 'triangle');
+      this._tone(293.66, 0.28, 0.4, 0.1, 'sine');
+    } else if (pack === 'arcade') {
+      this._tone(987.77, 0, 0.08, 0.08, 'square');
+      this._tone(1318.51, 0.08, 0.26, 0.08, 'square');
+    } else if (pack === 'zen') {
+      this._tone(396, 0, 0.75, 0.09, 'sine');
+      this._tone(594, 0.04, 0.65, 0.05, 'sine');
+      this._tone(792, 0.1, 0.5, 0.03, 'triangle');
+    } else {
+      // Default Lunar Bell
+      this._tone(587.33, 0, 0.22, 0.09, 'sine');
+      this._tone(739.99, 0.12, 0.24, 0.09, 'sine');
+      this._tone(880.0, 0.24, 0.42, 0.11, 'sine');
     }
+    this._vibrate([90, 60, 140]);
+  }
+
+  playUnlock() {
+    // Golden rising fanfare when an achievement unlocks a color or theme
+    this._tone(523.25, 0, 0.14, 0.08, 'triangle');
+    this._tone(659.25, 0.1, 0.14, 0.08, 'triangle');
+    this._tone(783.99, 0.2, 0.16, 0.09, 'triangle');
+    this._tone(1046.5, 0.31, 0.42, 0.1, 'sine');
+    this._vibrate([60, 40, 60, 40, 120]);
   }
 
   playBoost() {

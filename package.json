@@ -1,7 +1,7 @@
 {
   "name": "lunarpeak",
   "productName": "LunarPeak",
-  "version": "1.2.2",
+  "version": "2.0.0",
   "description": "Fast, offline-first macOS & iOS Web Bluetooth controller for Puffco Peak Pro, 3DXL, and New Proxy.",
   "main": "electron/main.js",
   "author": "iitzlunarttv",
@@ -24,6 +24,7 @@
     },
     "files": [
       "index.html",
+      "overlay.html",
       "favicon.svg",
       "manifest.webmanifest",
       "sw.js",

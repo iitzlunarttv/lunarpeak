@@ -17,4 +17,6 @@ contextBridge.exposeInMainWorld('lunarDesktop', {
     ipcRenderer.on('desktop-action', listener);
     return () => ipcRenderer.removeListener('desktop-action', listener);
   },
+  pushTelemetry: (payload) => ipcRenderer.send('telemetry-update', payload),
+  openOverlayPreview: (url) => ipcRenderer.send('open-overlay-preview', url),
 });

@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=1.2.0" />
+  <link rel="stylesheet" href="css/styles.css?v=2.0.0" />
 </head>
 <body>
   <div class="app-shell">
@@ -28,7 +28,7 @@
           </svg>
         </div>
         <div class="brand-text">
-          <h1 class="brand-title" id="header-device-name">LunarPeak</h1>
+          <h1 class="brand-title"><span id="header-device-name">LunarPeak</span><span class="creator-crown-pill" id="header-creator-badge" hidden>★ CREATOR</span></h1>
           <div class="brand-sub" id="header-protocol">Ready to pair • No cloud login</div>
         </div>
       </div>
@@ -56,7 +56,7 @@
           <div>
             <h2 class="banner-title">Direct Bluetooth — Zero Cloud Lag</h2>
             <p class="banner-desc" id="banner-desc-text">
-              Hold your Puffco button until it pulses blue, then tap Connect. Auto-detects Peak Pro V1/V2, 3DXL, and New Proxy.
+              Hold your Puffco button until it pulses blue, then tap Connect. Auto-detects Peak Pro V1/V2, 3DXL, and New Proxy (any custom name).
             </p>
           </div>
         </div>
@@ -96,6 +96,12 @@
               </div>
             </div>
 
+            <div class="dial-nudge-row">
+              <button class="nudge-btn" id="btn-temp-down" type="button" disabled title="Lower active slot temp by 5°">-5°</button>
+              <span class="card-meta" style="font-size:11px;">Quick Temp Tune</span>
+              <button class="nudge-btn" id="btn-temp-up" type="button" disabled title="Raise active slot temp by 5°">+5°</button>
+            </div>
+
             <div class="session-cta-row">
               <button class="btn btn-primary btn-heat-main" id="btn-heat-toggle" type="button" disabled>
                 Start Heat Cycle
@@ -115,6 +121,11 @@
                 <span class="boost-val">Combo</span>
                 <span class="boost-lbl">Temp + Time</span>
               </button>
+            </div>
+
+            <div class="cooldown-pill" id="cooldown-pill" hidden>
+              <span id="cooldown-pill-label">Swab Window</span>
+              <span class="mono" id="cooldown-pill-temp">—</span>
             </div>
           </div>
 
@@ -255,6 +266,26 @@
             <button class="btn btn-primary" id="btn-lantern-toggle" type="button" disabled>Turn Lantern On</button>
             <button class="btn btn-secondary" id="btn-apply-active-color" type="button" disabled>Apply to Active Slot</button>
           </div>
+
+          <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border-subtle);">
+            <div class="card-header" style="margin-bottom:8px;">
+              <h3 class="setting-title">Unlocked Achievement Colors</h3>
+              <span class="card-meta" id="lights-unlock-count">0 unlocked</span>
+            </div>
+            <div class="unlock-colors-grid" id="lights-unlocked-colors"></div>
+          </div>
+
+          <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border-subtle);">
+            <div class="card-header" style="margin-bottom:8px;">
+              <h3 class="setting-title">Custom Saved Moods</h3>
+              <span class="card-meta">1-tap recall</span>
+            </div>
+            <div class="input-inline">
+              <input type="text" class="text-input" id="input-custom-mood-name" maxlength="24" placeholder="Name current RGB + animation…" />
+              <button class="btn btn-secondary btn-sm" id="btn-save-custom-mood" type="button">Save Mood</button>
+            </div>
+            <div class="saved-moods-list" id="saved-moods-list"></div>
+          </div>
         </div>
 
         <div class="card">
@@ -304,14 +335,240 @@
 
         <div class="card">
           <div class="card-header">
-            <h2 class="card-title">Limited-Edition App Themes</h2>
-            <span class="card-meta">Saved locally</span>
+            <h2 class="card-title">App Themes &amp; Unlockable Editions</h2>
+            <span class="card-meta">Earn trophies to unlock</span>
           </div>
           <div class="themes-grid" id="themes-grid"></div>
         </div>
       </section>
 
-      <!-- ==================== TAB 4: DEVICE & STATS ==================== -->
+      <!-- ==================== TAB 4: STUDIO (ACHIEVEMENTS, CUSTOM EVERYTHING & CREATOR) ==================== -->
+      <section class="view-panel" id="view-studio" aria-label="LunarPeak Studio, Achievements and Creator Tools">
+        <div class="card" style="padding:10px 12px;">
+          <div class="segmented studio-segmented" role="tablist" style="width:100%; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr));">
+            <button type="button" class="active" id="subtab-studio-ach" data-studio="achievements">Trophies</button>
+            <button type="button" id="subtab-studio-custom" data-studio="custom">Customize</button>
+            <button type="button" id="subtab-studio-creator" data-studio="creator">Creator</button>
+          </div>
+        </div>
+
+        <!-- Studio Sub-panel 1: Achievements & Color Unlocks -->
+        <div id="studio-panel-achievements">
+          <div class="card">
+            <div class="rank-hero">
+              <div class="rank-title-wrap">
+                <div class="rank-emblem" id="rank-emblem">🌑</div>
+                <div>
+                  <div class="rank-name" id="rank-name">New Moon</div>
+                  <div class="rank-sub" id="rank-sub">0 XP • 0 / 18 Achievements</div>
+                </div>
+              </div>
+              <span class="ach-xp" id="rank-next-label">Next: 150 XP</span>
+            </div>
+            <div class="progress-bar-track">
+              <div class="progress-bar-fill" id="rank-progress-fill" style="width:0%;"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Unlocked Color Vault</h2>
+              <span class="card-meta">Tap to apply as App Accent</span>
+            </div>
+            <div class="unlock-colors-grid" id="studio-unlocked-colors"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Trophies &amp; Unlocks</h2>
+              <span class="card-meta" id="ach-summary-meta">0 / 18 earned</span>
+            </div>
+            <div class="ach-grid" id="achievements-grid"></div>
+          </div>
+        </div>
+
+        <!-- Studio Sub-panel 2: Custom Everything Forge -->
+        <div id="studio-panel-custom" hidden>
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Custom Everything Forge</h2>
+              <button class="btn btn-ghost btn-sm" id="btn-reset-custom-forge" type="button">Reset</button>
+            </div>
+
+            <div class="setting-row" style="flex-direction:column; align-items:stretch; padding-top:4px;">
+              <div class="setting-title">Custom App Title</div>
+              <div class="input-inline">
+                <input type="text" class="text-input" id="input-custom-app-title" maxlength="24" placeholder="LunarPeak" />
+                <button class="btn btn-secondary btn-sm" id="btn-save-app-title" type="button">Apply</button>
+              </div>
+            </div>
+
+            <div style="margin-top:12px;">
+              <div class="setting-title">Custom Theme Colors</div>
+              <div class="setting-desc">Forge any accent, backdrop, and card surface color</div>
+              <div class="color-forge-grid">
+                <label class="color-forge-tile">
+                  <span>Accent</span>
+                  <input type="color" id="forge-accent" value="#e2c799" />
+                </label>
+                <label class="color-forge-tile">
+                  <span>Background</span>
+                  <input type="color" id="forge-bg" value="#0b0d12" />
+                </label>
+                <label class="color-forge-tile">
+                  <span>Card Surface</span>
+                  <input type="color" id="forge-surface" value="#13161e" />
+                </label>
+              </div>
+              <button class="btn btn-primary btn-block btn-sm" id="btn-apply-custom-colors" type="button">Save &amp; Apply Custom Colors</button>
+            </div>
+
+            <div class="slider-field" style="margin-top:16px;">
+              <div class="slider-header">
+                <span class="slider-label">Thermal Dial Glow Intensity</span>
+                <span class="slider-val" id="forge-glow-val">10px</span>
+              </div>
+              <input type="range" id="forge-glow" min="0" max="28" step="2" value="10" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Thermal Dial Style</div>
+                <div class="setting-desc">Change the instrument gauge appearance</div>
+              </div>
+              <select class="select-input" id="select-dial-style" style="width:auto;min-width:140px;">
+                <option value="classic">Classic Ring</option>
+                <option value="segmented">Segmented Precision</option>
+                <option value="halo">Minimal Halo</option>
+                <option value="pulse">Thermal Pulse</option>
+              </select>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Interface Corners</div>
+                <div class="setting-desc">Sleek, Rounded Pill, or Sharp Industrial</div>
+              </div>
+              <div class="segmented">
+                <button type="button" data-radius-opt="sharp">Sharp</button>
+                <button type="button" data-radius-opt="sleek" class="active">Sleek</button>
+                <button type="button" data-radius-opt="pill">Pill</button>
+              </div>
+            </div>
+
+            <div class="setting-row" style="flex-direction:column; align-items:stretch; gap:8px;">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <div>
+                  <div class="setting-title">Custom Ready Chime Sound</div>
+                  <div class="setting-desc">Pick your favorite synthesized chamber-ready chime</div>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="btn-test-chime" type="button">Test</button>
+              </div>
+              <select class="select-input" id="select-chime-pack"></select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Studio Sub-panel 3: Creator Suite (iitzlunarttv) -->
+        <div id="studio-panel-creator" hidden>
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Creator Identity &amp; Keys</h2>
+              <span class="creator-crown-pill">★ CREATOR SUITE</span>
+            </div>
+
+            <div class="setting-row" style="padding-top:4px;">
+              <div>
+                <div class="setting-title">Creator Mode Badge</div>
+                <div class="setting-desc">Shows your gold Creator badge in the header &amp; Flex Cards</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="toggle-creator-mode" />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Creator Key — Unlock All Colors &amp; Themes</div>
+                <div class="setting-desc">Instantly access every achievement color &amp; prestige theme</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="toggle-creator-unlock-all" />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+
+            <div class="setting-row" style="flex-direction:column; align-items:stretch;">
+              <div class="setting-title">Creator Handle / Stream Tag</div>
+              <div class="input-inline">
+                <input type="text" class="text-input" id="input-creator-handle" maxlength="28" value="@iitzlunarttv" placeholder="@iitzlunarttv" />
+                <button class="btn btn-secondary btn-sm" id="btn-save-creator-handle" type="button">Save</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Live OBS / Stream Overlay HUD</h2>
+              <span class="card-meta">Transparent Browser Source</span>
+            </div>
+            <p class="banner-desc">
+              Add this live URL as a <strong>Browser Source</strong> in OBS Studio (Mac) to show real-time Puffco temp, profile, LED glow, timer, and dab count on stream.
+            </p>
+
+            <div class="setting-row">
+              <div class="setting-title">Overlay Layout</div>
+              <select class="select-input" id="select-overlay-style" style="width:auto;min-width:140px;">
+                <option value="pill">Frosted Pill HUD</option>
+                <option value="ring">Thermal Ring HUD</option>
+                <option value="ticker">Minimal Stream Ticker</option>
+              </select>
+            </div>
+
+            <div style="display:flex; gap:14px; flex-wrap:wrap; margin:8px 0;">
+              <label class="mac-scan-toggle">
+                <input type="checkbox" id="toggle-overlay-dabs" checked />
+                <span>Show Dab Counter</span>
+              </label>
+              <label class="mac-scan-toggle">
+                <input type="checkbox" id="toggle-overlay-batt" checked />
+                <span>Show Battery</span>
+              </label>
+            </div>
+
+            <div class="overlay-preview-frame">
+              <iframe id="overlay-preview-iframe" title="OBS Overlay Live Preview"></iframe>
+            </div>
+
+            <div class="input-inline" style="margin-bottom:10px;">
+              <input type="text" class="text-input mono" id="input-overlay-url" readonly style="font-size:11px;" />
+              <button class="btn btn-primary btn-sm" id="btn-copy-overlay-url" type="button">Copy URL</button>
+            </div>
+            <button class="btn btn-secondary btn-block btn-sm" id="btn-popout-overlay" type="button">Open Floating Overlay Preview</button>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Creator Flex Card (PNG) &amp; Share Packs</h2>
+              <span class="card-meta">1200×630 Retina</span>
+            </div>
+            <canvas class="flex-card-preview" id="creator-flex-canvas"></canvas>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <button class="btn btn-primary btn-sm" id="btn-download-flex-card" type="button">Download PNG Card</button>
+              <button class="btn btn-secondary btn-sm" id="btn-refresh-flex-card" type="button">Refresh Stats</button>
+            </div>
+
+            <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border-subtle); display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <button class="btn btn-secondary btn-sm" id="btn-export-creator-pack" type="button">Export Creator Pack</button>
+              <button class="btn btn-secondary btn-sm" id="btn-import-creator-pack" type="button">Import Creator Pack</button>
+              <input type="file" id="input-import-creator-pack" accept=".json,application/json" hidden />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 5: DEVICE & STATS ==================== -->
       <section class="view-panel" id="view-device" aria-label="Device Telemetry and Settings">
         <div class="card">
           <div class="card-header">
@@ -342,6 +599,47 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Chamber Maintenance &amp; ISO Tracker</h2>
+            <span class="card-meta mono" id="maint-status-badge">Fresh</span>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; font-size:13px;">
+            <span id="maint-dabs-text">0 / 50 dabs since last ISO soak</span>
+            <select class="select-input" id="select-clean-interval" style="width:auto;min-height:32px;padding:4px 8px;font-size:12px;">
+              <option value="25">Every 25</option>
+              <option value="50" selected>Every 50</option>
+              <option value="75">Every 75</option>
+              <option value="100">Every 100</option>
+            </select>
+          </div>
+          <div class="progress-bar-track" style="margin-bottom:12px;">
+            <div class="progress-bar-fill" id="maint-progress-fill" style="width:0%;"></div>
+          </div>
+          <button class="btn btn-secondary btn-block btn-sm" id="btn-mark-cleaned" type="button">Mark Chamber Just Cleaned (Reset)</button>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Session History &amp; Analytics</h2>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-ghost btn-sm" id="btn-export-sessions" type="button">Export</button>
+              <button class="btn btn-ghost btn-sm" id="btn-clear-sessions" type="button">Clear</button>
+            </div>
+          </div>
+          <div class="metrics-grid" style="margin-bottom:12px;">
+            <div class="metric-box">
+              <div class="metric-label">Today</div>
+              <div class="metric-value" id="hist-today">0</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Last 7 Days</div>
+              <div class="metric-value" id="hist-week">0</div>
+            </div>
+          </div>
+          <div class="history-list" id="session-history-list"></div>
         </div>
 
         <div class="card">
@@ -455,6 +753,12 @@
             <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
           </svg>
           <span>Lights</span>
+        </button>
+        <button class="tab-btn" type="button" data-tab="studio" id="tab-studio">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+          </svg>
+          <span>Studio</span>
         </button>
         <button class="tab-btn" type="button" data-tab="device" id="tab-device">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -621,6 +925,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=1.2.2"></script>
+  <script type="module" src="js/app.js?v=2.0.0"></script>
 </body>
 </html>
