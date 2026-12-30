@@ -4,18 +4,21 @@ A lightweight, zero-cloud Bluetooth controller for **Puffco Peak Pro (V1, V2, 3D
 
 No account login. No loading spinners. Works completely offline.
 
-## macOS Desktop App (Apple Silicon & Intel)
+## macOS Desktop App (macOS 27 Golden Gate / Apple Silicon & Intel)
+
+Built on **Electron 45 (Chromium 156)** for native **macOS 27 Golden Gate** compatibility (native Apple Silicon `arm64`, zero WindowServer GPU lag, full CoreBluetooth support).
 
 1. Download the latest installer from **[GitHub Releases](https://github.com/iitzlunarttv/lunarpeak/releases/latest)**:
-   - **Apple Silicon (M1 / M2 / M3 / M4):** `LunarPeak-*-arm64.dmg`
-   - **Intel Mac:** `LunarPeak-*-x64.dmg`
+   - **Apple Silicon (macOS 27 Golden Gate / M1 / M2 / M3 / M4 / M5):** `LunarPeak-*-arm64.dmg`
+   - **Intel Mac (macOS 15–26):** `LunarPeak-*-x64.dmg`
 2. Open the `.dmg` and drag **LunarPeak** into **Applications**.
 3. First launch (unsigned open-source build):
-   - Open **LunarPeak** once, then go to **System Settings → Privacy & Security → Open Anyway**, **or** run:
+   - Run this single command in **Terminal**:
      ```bash
      xattr -cr /Applications/LunarPeak.app
      ```
-4. Grant **Bluetooth** permission when macOS asks, hold your Puffco button ~6 seconds until it pulses **blue**, and press **`⌘K`** (or click **Connect Puffco**) to pick your device from the built-in macOS Bluetooth scanner.
+   - **Or** open **LunarPeak** once, then go to **System Settings → Privacy & Security → Open Anyway**.
+4. Grant **Bluetooth** permission when macOS asks (or enable **LunarPeak** in **System Settings → Privacy & Security → Bluetooth**), hold your Puffco button ~6 seconds until it pulses **blue**, and press **`⌘K`** (or click **Connect Puffco**) to pick your device from the built-in macOS Bluetooth scanner.
 
 ## How to Use on iPhone / iPad
 

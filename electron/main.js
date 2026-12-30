@@ -204,6 +204,13 @@ function createWindow(port) {
     if (permission === 'bluetooth' || permission === 'bluetoothScanning') return true;
     return true;
   });
+  ses.setPermissionRequestHandler((_wc, permission, callback) => {
+    if (permission === 'bluetooth' || permission === 'bluetoothScanning' || permission === 'notifications') {
+      callback(true);
+      return;
+    }
+    callback(true);
+  });
   ses.setDevicePermissionHandler((details) => {
     if (details.deviceType === 'bluetooth') return true;
     return false;
