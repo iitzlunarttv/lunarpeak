@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=1.1.0" />
+  <link rel="stylesheet" href="css/styles.css?v=1.2.0" />
 </head>
 <body>
   <div class="app-shell">
@@ -591,8 +591,24 @@
     </div>
   </div>
 
+  <!-- ==================== macOS COREBLUETOOTH SCANNER MODAL ==================== -->
+  <div class="modal-backdrop" id="modal-mac-scanner" role="dialog" aria-modal="true" aria-labelledby="modal-mac-scanner-title">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 class="modal-title" id="modal-mac-scanner-title">Select Your Puffco</h2>
+        <button class="icon-btn" type="button" id="btn-mac-scan-close" aria-label="Cancel scan">✕</button>
+      </div>
+      <div class="scan-pulse">
+        <span class="status-dot connecting"></span>
+        <span id="mac-scan-status">Scanning nearby Bluetooth devices… Hold Peak button ~6s until BLUE if not listed.</span>
+      </div>
+      <div class="mac-device-list" id="mac-device-list"></div>
+      <button class="btn btn-secondary btn-block" type="button" id="btn-mac-scan-cancel">Cancel Scan</button>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=1.1.0"></script>
+  <script type="module" src="js/app.js?v=1.2.0"></script>
 </body>
 </html>

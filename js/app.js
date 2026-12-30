@@ -1,10 +1,11 @@
-// PeakFlow — Main UI Controller & Reactive State Layer
+// LunarPeak — Main UI Controller & Reactive State Layer
 
 import { PuffcoBleDriver } from './ble.js';
 import { PuffcoSimulator } from './simulator.js';
 import { soundEngine } from './audio.js';
 import {
   LED_ANIM_LABELS,
+  PUFFCO_OUI_PREFIXES,
   VAPOR_MODES,
   cToF,
   fToC,
@@ -1247,6 +1248,98 @@ function readEditorForm() {
   };
 }
 
+// ---------- macOS Desktop (Electron) CoreBluetooth Scanner & Menu IPC ----------
+
+function isLikelyPuffcoDevice(name) {
+  const n = String(name || '').trim();
+  if (!n) return false;
+  if (/peak|puffco|proxy/i.test(n)) return true;
+  const upper = n.replace(/[:-]/g, '').toUpperCase();
+  if (/^[0-9A-F]{12}$/.test(upper)) {
+    return PUFFCO_OUI_PREFIXES.some((prefix) => upper.startsWith(prefix));
+  }
+  return false;
+}
+
+function setupDesktopIntegration() {
+  const desk = window.lunarDesktop;
+  if (!desk?.isElectron) return;
+
+  if (desk.platform === 'darwin') {
+    document.body.classList.add('platform-mac');
+    const guideBtn = $('btn-banner-guide');
+    if (guideBtn) guideBtn.textContent = 'Pairing Help';
+    const modalTitle = $('modal-connect-title');
+    if (modalTitle) modalTitle.textContent = 'Connect Puffco (macOS)';
+    const modalPrimary = $('btn-modal-connect');
+    if (modalPrimary) modalPrimary.textContent = 'Scan & Connect Puffco';
+  }
+
+  const cancelDesktopScan = () => {
+    closeModal('modal-mac-scanner');
+    desk.cancelScan();
+  };
+
+  $('btn-mac-scan-close')?.addEventListener('click', cancelDesktopScan);
+  $('btn-mac-scan-cancel')?.addEventListener('click', cancelDesktopScan);
+  $('modal-mac-scanner')?.addEventListener('click', (e) => {
+    if (e.target.id === 'modal-mac-scanner') cancelDesktopScan();
+  });
+
+  $('mac-device-list')?.addEventListener('click', (e) => {
+    const row = e.target.closest('[data-mac-ble-id]');
+    if (!row) return;
+    const id = row.dataset.macBleId;
+    closeModal('modal-mac-scanner');
+    desk.selectDevice(id);
+  });
+
+  desk.onDeviceList((devices) => {
+    closeModal('modal-connect');
+    openModal('modal-mac-scanner');
+
+    const sorted = [...(devices || [])].sort((a, b) => {
+      const aP = isLikelyPuffcoDevice(a.deviceName) ? 1 : 0;
+      const bP = isLikelyPuffcoDevice(b.deviceName) ? 1 : 0;
+      if (aP !== bP) return bP - aP;
+      const aNamed = a.deviceName && !a.deviceName.startsWith('Unknown') ? 1 : 0;
+      const bNamed = b.deviceName && !b.deviceName.startsWith('Unknown') ? 1 : 0;
+      return bNamed - aNamed;
+    });
+
+    const listEl = $('mac-device-list');
+    if (!sorted.length) {
+      listEl.innerHTML = '<p class="banner-desc" style="padding:10px 0;">Searching for Bluetooth peripherals…</p>';
+      return;
+    }
+
+    $('mac-scan-status').textContent = `Found ${sorted.length} device${sorted.length === 1 ? '' : 's'} — click your Puffco to pair & connect`;
+    listEl.innerHTML = sorted
+      .map((d) => {
+        const name = d.deviceName || 'Unnamed BLE Device';
+        const isPuffco = isLikelyPuffcoDevice(name);
+        const shortId = String(d.deviceId || '').slice(0, 18);
+        return `
+          <button type="button" class="mac-device-row ${isPuffco ? 'is-puffco' : ''}" data-mac-ble-id="${escapeHtml(d.deviceId)}">
+            <div>
+              <div class="mac-device-name">${escapeHtml(name)}</div>
+              <div class="mac-device-id mono">${escapeHtml(shortId)}</div>
+            </div>
+            ${isPuffco ? '<span class="mac-puffco-badge">Puffco</span>' : '<span class="card-meta">Connect →</span>'}
+          </button>
+        `;
+      })
+      .join('');
+  });
+
+  desk.onMenuAction((action) => {
+    if (action === 'open-connect') openModal('modal-connect');
+    else if (action === 'toggle-heat') $('btn-heat-toggle')?.click();
+    else if (action === 'demo-peak') connectSimulator('peakpro');
+    else if (action === 'disconnect') disconnectCurrent();
+  });
+}
+
 // ---------- Boot ----------
 
 function init() {
@@ -1257,6 +1350,7 @@ function init() {
   renderVaultList();
   renderPackPreview();
   bindEvents();
+  setupDesktopIntegration();
   renderAll();
 
   if (!PuffcoBleDriver.isSupported()) {
@@ -1267,13 +1361,15 @@ function init() {
   appendLog({
     time: new Date(),
     level: 'info',
-    msg: PuffcoBleDriver.isSupported()
-      ? 'Web Bluetooth API ready. Tap Connect or Try Live Simulator.'
-      : 'Web Bluetooth unavailable in this browser — open on iPhone in Path Browser or Bluefy, or use Live Simulator.',
+    msg: window.lunarDesktop?.isElectron
+      ? 'LunarPeak macOS Desktop ready (CoreBluetooth bridge active).'
+      : PuffcoBleDriver.isSupported()
+        ? 'Web Bluetooth API ready. Tap Connect or Try Live Simulator.'
+        : 'Web Bluetooth unavailable in this browser — open on iPhone in Path Browser or Bluefy, or use Live Simulator.',
   });
 
-  // Register offline Service Worker
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  // Register offline Service Worker only in browser mode (not inside Electron app bundle)
+  if (!window.lunarDesktop?.isElectron && 'serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 

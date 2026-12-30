@@ -177,10 +177,11 @@ export class PuffcoBleDriver {
         BLE_UUID.deviceInfo,
       ];
 
-      // On iOS (Path Browser / Bluefy), WebBLE filters frequently drop custom-named or
-      // MAC-named Peaks or ignore manufacturerData filters. Default to acceptAllDevices
-      // on iOS unless the caller explicitly passed scanAll: false.
-      const useBroadScan = scanAll !== null ? scanAll : isIOSBrowser();
+      // On iOS (Path Browser / Bluefy) and inside LunarPeak macOS Desktop (which shows
+      // our custom in-app CoreBluetooth picker with Puffco devices pinned at top),
+      // use acceptAllDevices so custom-named and MAC-named Peaks always appear.
+      const isElectron = typeof window !== 'undefined' && Boolean(window.lunarDesktop?.isElectron);
+      const useBroadScan = scanAll !== null ? scanAll : (isIOSBrowser() || isElectron);
 
       if (reuseDevice) {
         this.device = reuseDevice;

@@ -1,14 +1,27 @@
-# LunarPeak — Fast, Offline-First Puffco BLE Controller for iOS
+# LunarPeak — Fast, Offline-First Puffco BLE Controller for macOS & iOS
 
-A lightweight, zero-cloud Web Bluetooth controller for **Puffco Peak Pro (V1, V2, 3DXL)** and **New Proxy** designed specifically for **iPhone & iPad** via **Path Browser** or **Bluefy** (and Chrome/Edge on desktop).
+A lightweight, zero-cloud Bluetooth controller for **Puffco Peak Pro (V1, V2, 3DXL)** and **New Proxy** — available as both a **native macOS desktop app (`.dmg` for Apple Silicon & Intel)** and an **iOS Web Bluetooth app** (via Path Browser / Bluefy).
 
-No account login. No loading spinners. Works completely offline after first load.
+No account login. No loading spinners. Works completely offline.
+
+## macOS Desktop App (Apple Silicon & Intel)
+
+1. Download the latest installer from **[GitHub Releases](https://github.com/iitzlunarttv/lunarpeak/releases/latest)**:
+   - **Apple Silicon (M1 / M2 / M3 / M4):** `LunarPeak-*-arm64.dmg`
+   - **Intel Mac:** `LunarPeak-*-x64.dmg`
+2. Open the `.dmg` and drag **LunarPeak** into **Applications**.
+3. First launch (unsigned open-source build):
+   - Open **LunarPeak** once, then go to **System Settings → Privacy & Security → Open Anyway**, **or** run:
+     ```bash
+     xattr -cr /Applications/LunarPeak.app
+     ```
+4. Grant **Bluetooth** permission when macOS asks, hold your Puffco button ~6 seconds until it pulses **blue**, and press **`⌘K`** (or click **Connect Puffco**) to pick your device from the built-in macOS Bluetooth scanner.
 
 ## How to Use on iPhone / iPad
 
 1. Install **Path Browser** or **Bluefy** from the iOS App Store (Apple Safari does not implement Web Bluetooth).
 2. Close the official Puffco app (Puffco devices only accept one active Bluetooth connection at a time).
-3. Put your Puffco into pairing mode: **hold the power button until the light pulses blue**.
+3. Put your Puffco into pairing mode: **hold the power button ~6 seconds until the light pulses blue**.
 4. Open **https://iitzlunarttv.github.io/lunarpeak/** in Path Browser or Bluefy.
 5. Tap **Connect Puffco** and accept the iOS Bluetooth pairing prompt.
 

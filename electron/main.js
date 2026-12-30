@@ -1,0 +1,281 @@
+// LunarPeak macOS Desktop Main Process
+// Serves the LunarPeak web bundle on a secure loopback origin so Web Bluetooth,
+// WebCrypto SHA-256, ES modules, and persistent localStorage work seamlessly.
+
+const { app, BrowserWindow, Menu, ipcMain, shell, session } = require('electron');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+// Enable Web Bluetooth across all Electron/macOS versions
+app.commandLine.appendSwitch('enable-web-bluetooth');
+app.commandLine.appendSwitch('enable-experimental-web-platform-features');
+
+const APP_ROOT = path.resolve(__dirname, '..');
+const PREFERRED_PORT = 19420;
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+};
+
+let mainWindow = null;
+let localServer = null;
+let selectBluetoothCallback = null;
+
+function startStaticServer() {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      const reqPath = decodeURIComponent((req.url || '/').split('?')[0]);
+      const safeRel = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
+      const fullPath = path.resolve(APP_ROOT, safeRel);
+
+      // Guard against directory traversal outside app bundle
+      if (!fullPath.startsWith(APP_ROOT)) {
+        res.writeHead(403);
+        res.end('Forbidden');
+        return;
+      }
+
+      fs.readFile(fullPath, (err, data) => {
+        if (err) {
+          res.writeHead(404);
+          res.end('Not found');
+          return;
+        }
+        const ext = path.extname(fullPath).toLowerCase();
+        res.writeHead(200, {
+          'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+          'Cache-Control': 'no-store',
+        });
+        res.end(data);
+      });
+    });
+
+    server.once('error', (err) => {
+      if (err.code === 'EADDRINUSE') {
+        // Fallback to any free ephemeral port if 19420 is taken
+        server.listen(0, '127.0.0.1', () => {
+          localServer = server;
+          resolve(server.address().port);
+        });
+      } else {
+        reject(err);
+      }
+    });
+
+    server.listen(PREFERRED_PORT, '127.0.0.1', () => {
+      localServer = server;
+      resolve(server.address().port);
+    });
+  });
+}
+
+function buildAppMenu() {
+  const isMac = process.platform === 'darwin';
+  const sendAction = (action) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('desktop-action', action);
+    }
+  };
+
+  const template = [
+    ...(isMac
+      ? [
+          {
+            label: app.name,
+            submenu: [
+              { role: 'about' },
+              { type: 'separator' },
+              { role: 'services' },
+              { type: 'separator' },
+              { role: 'hide' },
+              { role: 'hideOthers' },
+              { role: 'unhide' },
+              { type: 'separator' },
+              { role: 'quit' },
+            ],
+          },
+        ]
+      : []),
+    {
+      label: 'Device',
+      submenu: [
+        {
+          label: 'Connect Puffco…',
+          accelerator: 'CmdOrCtrl+K',
+          click: () => sendAction('open-connect'),
+        },
+        {
+          label: 'Start / Stop Heat Cycle',
+          accelerator: 'CmdOrCtrl+Shift+H',
+          click: () => sendAction('toggle-heat'),
+        },
+        { type: 'separator' },
+        {
+          label: 'Launch 3DXL Simulator',
+          click: () => sendAction('demo-peak'),
+        },
+        {
+          label: 'Disconnect',
+          click: () => sendAction('disconnect'),
+        },
+      ],
+    },
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'selectAll' },
+      ],
+    },
+    {
+      label: 'View',
+      submenu: [
+        { role: 'reload' },
+        { role: 'forceReload' },
+        { role: 'toggleDevTools' },
+        { type: 'separator' },
+        { role: 'resetZoom' },
+        { role: 'zoomIn' },
+        { role: 'zoomOut' },
+        { type: 'separator' },
+        { role: 'togglefullscreen' },
+      ],
+    },
+    {
+      label: 'Window',
+      submenu: [
+        { role: 'minimize' },
+        { role: 'zoom' },
+        ...(isMac ? [{ type: 'separator' }, { role: 'front' }] : [{ role: 'close' }]),
+      ],
+    },
+    {
+      label: 'Help',
+      submenu: [
+        {
+          label: 'LunarPeak on GitHub',
+          click: () => shell.openExternal('https://github.com/iitzlunarttv/lunarpeak'),
+        },
+        {
+          label: 'Open iOS Web Version',
+          click: () => shell.openExternal('https://iitzlunarttv.github.io/lunarpeak/'),
+        },
+      ],
+    },
+  ];
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+function createWindow(port) {
+  const isMac = process.platform === 'darwin';
+  mainWindow = new BrowserWindow({
+    width: 960,
+    height: 760,
+    minWidth: 420,
+    minHeight: 620,
+    backgroundColor: '#0b0d12',
+    title: 'LunarPeak',
+    titleBarStyle: isMac ? 'hiddenInset' : 'default',
+    trafficLightPosition: isMac ? { x: 14, y: 18 } : undefined,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+
+  // Allow Bluetooth & Web Bluetooth scanning permissions cleanly inside Electron
+  const ses = session.defaultSession;
+  ses.setPermissionCheckHandler((_wc, permission) => {
+    if (permission === 'bluetooth' || permission === 'bluetoothScanning') return true;
+    return true;
+  });
+  ses.setDevicePermissionHandler((details) => {
+    if (details.deviceType === 'bluetooth') return true;
+    return false;
+  });
+
+  // Stream discovered CoreBluetooth devices to LunarPeak's native in-app scanner modal
+  mainWindow.webContents.on('select-bluetooth-device', (event, deviceList, callback) => {
+    event.preventDefault();
+    selectBluetoothCallback = callback;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('ble-device-list', deviceList);
+    }
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    shell.openExternal(url);
+    return { action: 'deny' };
+  });
+
+  mainWindow.loadURL(`http://127.0.0.1:${port}/`);
+
+  mainWindow.on('closed', () => {
+    if (selectBluetoothCallback) {
+      try { selectBluetoothCallback(''); } catch {}
+      selectBluetoothCallback = null;
+    }
+    mainWindow = null;
+  });
+}
+
+// IPC handlers for macOS Bluetooth Device Picker
+ipcMain.on('ble-select-device', (_event, deviceId) => {
+  if (selectBluetoothCallback) {
+    const cb = selectBluetoothCallback;
+    selectBluetoothCallback = null;
+    try {
+      cb(deviceId || '');
+    } catch {}
+  }
+});
+
+ipcMain.on('ble-cancel-scan', () => {
+  if (selectBluetoothCallback) {
+    const cb = selectBluetoothCallback;
+    selectBluetoothCallback = null;
+    try {
+      cb('');
+    } catch {}
+  }
+});
+
+app.whenReady().then(async () => {
+  buildAppMenu();
+  const port = await startStaticServer();
+  createWindow(port);
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow(port);
+    }
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});
+
+app.on('before-quit', () => {
+  if (localServer) {
+    try { localServer.close(); } catch {}
+    localServer = null;
+  }
+});

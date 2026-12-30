@@ -1,0 +1,65 @@
+{
+  "name": "lunarpeak",
+  "productName": "LunarPeak",
+  "version": "1.2.0",
+  "description": "Fast, offline-first macOS & iOS Web Bluetooth controller for Puffco Peak Pro, 3DXL, and New Proxy.",
+  "main": "electron/main.js",
+  "author": "iitzlunarttv",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "build:mac": "electron-builder --mac dmg zip --arm64 --x64"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.iitzlunarttv.lunarpeak",
+    "productName": "LunarPeak",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "favicon.svg",
+      "manifest.webmanifest",
+      "sw.js",
+      "css/**/*",
+      "js/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.utilities",
+      "icon": "build/icon.icns",
+      "darkModeSupport": true,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "identity": "-",
+      "extendInfo": {
+        "NSBluetoothAlwaysUsageDescription": "LunarPeak uses Bluetooth to connect to and control your Puffco Peak Pro, 3DXL, or New Proxy.",
+        "NSBluetoothPeripheralUsageDescription": "LunarPeak uses Bluetooth to connect to and control your Puffco Peak Pro, 3DXL, or New Proxy."
+      },
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["arm64", "x64"]
+        },
+        {
+          "target": "zip",
+          "arch": ["arm64", "x64"]
+        }
+      ]
+    },
+    "dmg": {
+      "title": "LunarPeak ${version}",
+      "sign": false,
+      "contents": [
+        { "x": 140, "y": 170 },
+        { "x": 400, "y": 170, "type": "link", "path": "/Applications" }
+      ]
+    }
+  }
+}

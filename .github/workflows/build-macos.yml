@@ -1,0 +1,82 @@
+name: Build macOS App (.dmg & .zip)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build multi-resolution macOS .icns icon
+        run: |
+          mkdir -p build/icon.iconset
+          sips -z 16 16     build/icon.png --out build/icon.iconset/icon_16x16.png
+          sips -z 32 32     build/icon.png --out build/icon.iconset/icon_16x16@2x.png
+          sips -z 32 32     build/icon.png --out build/icon.iconset/icon_32x32.png
+          sips -z 64 64     build/icon.png --out build/icon.iconset/icon_32x32@2x.png
+          sips -z 128 128   build/icon.png --out build/icon.iconset/icon_128x128.png
+          sips -z 256 256   build/icon.png --out build/icon.iconset/icon_128x128@2x.png
+          sips -z 256 256   build/icon.png --out build/icon.iconset/icon_256x256.png
+          sips -z 512 512   build/icon.png --out build/icon.iconset/icon_256x256@2x.png
+          sips -z 512 512   build/icon.png --out build/icon.iconset/icon_512x512.png
+          sips -z 1024 1024 build/icon.png --out build/icon.iconset/icon_512x512@2x.png
+          iconutil -c icns build/icon.iconset -o build/icon.icns
+
+      - name: Package LunarPeak macOS installers (Apple Silicon + Intel)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npm run build:mac
+
+      - name: List built artifacts
+        run: ls -lh dist/
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: LunarPeak-macOS
+          path: |
+            dist/*.dmg
+            dist/*.zip
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.2.0' }}
+          name: LunarPeak macOS (${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.2.0' }})
+          generate_release_notes: false
+          body: |
+            ## LunarPeak for macOS (Apple Silicon & Intel)
+
+            Download the installer for your Mac below:
+            - **Apple Silicon (M1 / M2 / M3 / M4):** `LunarPeak-*-arm64.dmg`
+            - **Intel Mac:** `LunarPeak-*-x64.dmg`
+
+            ### First-Launch Instructions (Unsigned Open-Source Build)
+            1. Open the `.dmg` and drag **LunarPeak** into **Applications**.
+            2. Because this open-source app isn't notarized with a paid Apple Developer ID, macOS may block the first launch. Either:
+               - Open **LunarPeak** once, then go to **System Settings → Privacy & Security** and click **Open Anyway**, **OR**
+               - Run this single command in Terminal:
+                 ```bash
+                 xattr -cr /Applications/LunarPeak.app
+                 ```
+            3. Allow **Bluetooth** permission when macOS prompts, hold your Puffco button ~6s until it pulses **blue**, and click **Connect Puffco** (`⌘K`).
+          files: |
+            dist/*.dmg
+            dist/*.zip
