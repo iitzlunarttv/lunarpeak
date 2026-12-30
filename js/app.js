@@ -71,6 +71,8 @@ const simDriver = new PuffcoSimulator({
 // Initialize with idle disconnected state
 deviceState = bleDriver.state;
 
+const KNOWN_DEVICES_KEY = 'lunarpeak.knownDevices.v1';
+
 function loadPrefs() {
   try {
     const raw = localStorage.getItem(PREFS_KEY);
@@ -79,16 +81,51 @@ function loadPrefs() {
       theme: 'lunar',
       chime: true,
       autoReconnect: true,
+      customName: '',
       ...(raw ? JSON.parse(raw) : {}),
     };
   } catch {
-    return { unit: 'F', theme: 'lunar', chime: true, autoReconnect: true };
+    return { unit: 'F', theme: 'lunar', chime: true, autoReconnect: true, customName: '' };
   }
 }
 
 function savePrefs() {
   try {
     localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+  } catch {}
+}
+
+function loadKnownDevices() {
+  try {
+    const raw = localStorage.getItem(KNOWN_DEVICES_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberPuffcoDevice({ id = '', bleName = '', hwName = '' }) {
+  const cleanId = String(id || '').trim();
+  const cleanBle = String(bleName || '').trim();
+  const cleanHw = String(hwName || '').trim();
+  if (!cleanId && !cleanBle && !cleanHw) return;
+
+  const list = loadKnownDevices().filter((d) => {
+    if (cleanId && d.id === cleanId) return false;
+    if (!cleanId && cleanHw && d.hwName?.toLowerCase() === cleanHw.toLowerCase()) return false;
+    return true;
+  });
+
+  list.unshift({
+    id: cleanId,
+    bleName: cleanBle,
+    hwName: cleanHw,
+    lastConnected: Date.now(),
+  });
+
+  try {
+    localStorage.setItem(KNOWN_DEVICES_KEY, JSON.stringify(list.slice(0, 10)));
   } catch {}
 }
 
@@ -175,11 +212,23 @@ async function connectReal({ scanAll = null } = {}) {
   activeDriver = bleDriver;
   bleDriver.autoReconnect = prefs.autoReconnect;
 
+  const customInput = $('input-custom-ble-name');
+  const customName = (customInput ? customInput.value : prefs.customName || '').trim();
+  if (customName !== (prefs.customName || '')) {
+    prefs.customName = customName;
+    savePrefs();
+  }
+
   $('header-status-dot').className = 'status-dot connecting';
   $('header-connect-label').textContent = 'Pairing…';
 
   try {
-    await bleDriver.connect({ scanAll });
+    await bleDriver.connect({ scanAll, customName });
+    rememberPuffcoDevice({
+      id: bleDriver.device?.id || '',
+      bleName: bleDriver.device?.name || '',
+      hwName: bleDriver.state.deviceName || '',
+    });
     closeModal('modal-connect');
     showToast(`Connected to ${bleDriver.state.deviceName}`);
   } catch (err) {
@@ -1199,8 +1248,24 @@ function bindEvents() {
     if (!val) return;
     try {
       await activeDriver.setDeviceName(val);
+      prefs.customName = val;
+      savePrefs();
+      const customBleInput = $('input-custom-ble-name');
+      if (customBleInput) customBleInput.value = val;
+      if (activeDriver === bleDriver) {
+        rememberPuffcoDevice({
+          id: bleDriver.device?.id || '',
+          bleName: bleDriver.device?.name || '',
+          hwName: val,
+        });
+      }
       showToast(`Renamed to "${val}"`);
     } catch (err) { showToast(err.message); }
+  });
+
+  $('input-custom-ble-name')?.addEventListener('input', (e) => {
+    prefs.customName = e.target.value.trim();
+    savePrefs();
   });
 
   $('btn-reset-trip').addEventListener('click', async () => {
@@ -1250,6 +1315,11 @@ function readEditorForm() {
 
 // ---------- macOS Desktop (Electron) CoreBluetooth Scanner & Menu IPC ----------
 
+function isUnnamedBleDevice(name) {
+  const n = String(name || '').trim();
+  return !n || /^unknown or unsupported device/i.test(n) || /^unnamed/i.test(n);
+}
+
 function isLikelyPuffcoDevice(name) {
   const n = String(name || '').trim();
   if (!n) return false;
@@ -1259,6 +1329,35 @@ function isLikelyPuffcoDevice(name) {
     return PUFFCO_OUI_PREFIXES.some((prefix) => upper.startsWith(prefix));
   }
   return false;
+}
+
+function classifyMacBleDevice(device, customQuery, knownDevices) {
+  const name = String(device.deviceName || '').trim();
+  const id = String(device.deviceId || '').trim();
+  const nameLower = name.toLowerCase();
+
+  const isSaved = knownDevices.some((k) => {
+    if (k.id && id && k.id === id) return true;
+    if (k.bleName && nameLower && k.bleName.toLowerCase() === nameLower) return true;
+    if (k.hwName && nameLower && k.hwName.toLowerCase() === nameLower) return true;
+    return false;
+  });
+  if (isSaved) return { rank: 4, badge: 'Saved Puffco', highlight: true };
+
+  const customLower = String(customQuery || '').trim().toLowerCase();
+  if (customLower && nameLower && nameLower.includes(customLower)) {
+    return { rank: 3, badge: 'Your Puffco', highlight: true };
+  }
+
+  if (isLikelyPuffcoDevice(name)) {
+    return { rank: 2, badge: 'Puffco', highlight: true };
+  }
+
+  if (!isUnnamedBleDevice(name)) {
+    return { rank: 1, badge: '', highlight: false };
+  }
+
+  return { rank: 0, badge: '', highlight: false };
 }
 
 function setupDesktopIntegration() {
@@ -1272,10 +1371,88 @@ function setupDesktopIntegration() {
     const modalTitle = $('modal-connect-title');
     if (modalTitle) modalTitle.textContent = 'Connect Puffco (macOS)';
     const modalPrimary = $('btn-modal-connect');
-    if (modalPrimary) modalPrimary.textContent = 'Scan & Connect Puffco';
+    if (modalPrimary) modalPrimary.textContent = 'Scan & Connect Puffco (Any Name)';
   }
 
+  let latestDevices = [];
+
+  const renderMacScannerList = () => {
+    const listEl = $('mac-device-list');
+    if (!listEl) return;
+
+    const searchRaw = ($('mac-scan-search')?.value || '').trim();
+    const searchLower = searchRaw.toLowerCase();
+    const hideUnnamed = Boolean($('toggle-hide-unnamed')?.checked);
+    const knownDevices = loadKnownDevices();
+    const customPref = (prefs.customName || '').trim();
+
+    // Deduplicate by deviceId while keeping the latest advertised name
+    const byId = new Map();
+    for (const d of latestDevices) {
+      if (!d?.deviceId) continue;
+      byId.set(d.deviceId, d);
+    }
+
+    const enriched = [...byId.values()].map((d) => ({
+      device: d,
+      meta: classifyMacBleDevice(d, customPref, knownDevices),
+    }));
+
+    const filtered = enriched.filter(({ device, meta }) => {
+      const name = String(device.deviceName || '').trim();
+      const id = String(device.deviceId || '').trim();
+      if (searchLower) {
+        return name.toLowerCase().includes(searchLower) || id.toLowerCase().includes(searchLower);
+      }
+      if (hideUnnamed && meta.rank === 0) return false;
+      return true;
+    });
+
+    filtered.sort((a, b) => {
+      if (a.meta.rank !== b.meta.rank) return b.meta.rank - a.meta.rank;
+      return String(a.device.deviceName || '').localeCompare(String(b.device.deviceName || ''));
+    });
+
+    const totalCount = enriched.length;
+    const hiddenCount = totalCount - filtered.length;
+    const prevScrollTop = listEl.scrollTop;
+
+    if (!filtered.length) {
+      $('mac-scan-status').textContent = totalCount
+        ? `Found ${totalCount} device${totalCount === 1 ? '' : 's'} (${hiddenCount} hidden by filter)`
+        : 'Scanning nearby Bluetooth devices… Hold Peak button ~6s until BLUE.';
+      listEl.innerHTML = `<p class="banner-desc" style="padding:10px 0;">${
+        searchLower
+          ? `No nearby Bluetooth device matches "${escapeHtml(searchRaw)}". Clear search or uncheck "Hide unnamed".`
+          : 'Searching for named Bluetooth devices… Uncheck "Hide unnamed" to show unnamed BLE IDs too.'
+      }</p>`;
+      return;
+    }
+
+    $('mac-scan-status').textContent =
+      `Showing ${filtered.length} of ${totalCount} device${totalCount === 1 ? '' : 's'} — click your Puffco (any custom name works)`;
+
+    listEl.innerHTML = filtered
+      .map(({ device: d, meta }) => {
+        const name = d.deviceName || 'Unnamed BLE Device';
+        const shortId = String(d.deviceId || '').slice(0, 18);
+        return `
+          <button type="button" class="mac-device-row ${meta.highlight ? 'is-puffco' : ''}" data-mac-ble-id="${escapeHtml(d.deviceId)}">
+            <div>
+              <div class="mac-device-name">${escapeHtml(name)}</div>
+              <div class="mac-device-id mono">${escapeHtml(shortId)}</div>
+            </div>
+            ${meta.badge ? `<span class="mac-puffco-badge">${escapeHtml(meta.badge)}</span>` : '<span class="card-meta">Connect →</span>'}
+          </button>
+        `;
+      })
+      .join('');
+
+    listEl.scrollTop = prevScrollTop;
+  };
+
   const cancelDesktopScan = () => {
+    latestDevices = [];
     closeModal('modal-mac-scanner');
     desk.cancelScan();
   };
@@ -1285,6 +1462,8 @@ function setupDesktopIntegration() {
   $('modal-mac-scanner')?.addEventListener('click', (e) => {
     if (e.target.id === 'modal-mac-scanner') cancelDesktopScan();
   });
+  $('mac-scan-search')?.addEventListener('input', renderMacScannerList);
+  $('toggle-hide-unnamed')?.addEventListener('change', renderMacScannerList);
 
   $('mac-device-list')?.addEventListener('click', (e) => {
     const row = e.target.closest('[data-mac-ble-id]');
@@ -1295,41 +1474,16 @@ function setupDesktopIntegration() {
   });
 
   desk.onDeviceList((devices) => {
+    const scannerModal = $('modal-mac-scanner');
+    const wasOpen = scannerModal?.classList.contains('open');
     closeModal('modal-connect');
     openModal('modal-mac-scanner');
-
-    const sorted = [...(devices || [])].sort((a, b) => {
-      const aP = isLikelyPuffcoDevice(a.deviceName) ? 1 : 0;
-      const bP = isLikelyPuffcoDevice(b.deviceName) ? 1 : 0;
-      if (aP !== bP) return bP - aP;
-      const aNamed = a.deviceName && !a.deviceName.startsWith('Unknown') ? 1 : 0;
-      const bNamed = b.deviceName && !b.deviceName.startsWith('Unknown') ? 1 : 0;
-      return bNamed - aNamed;
-    });
-
-    const listEl = $('mac-device-list');
-    if (!sorted.length) {
-      listEl.innerHTML = '<p class="banner-desc" style="padding:10px 0;">Searching for Bluetooth peripherals…</p>';
-      return;
+    if (!wasOpen) {
+      const searchEl = $('mac-scan-search');
+      if (searchEl) searchEl.value = '';
     }
-
-    $('mac-scan-status').textContent = `Found ${sorted.length} device${sorted.length === 1 ? '' : 's'} — click your Puffco to pair & connect`;
-    listEl.innerHTML = sorted
-      .map((d) => {
-        const name = d.deviceName || 'Unnamed BLE Device';
-        const isPuffco = isLikelyPuffcoDevice(name);
-        const shortId = String(d.deviceId || '').slice(0, 18);
-        return `
-          <button type="button" class="mac-device-row ${isPuffco ? 'is-puffco' : ''}" data-mac-ble-id="${escapeHtml(d.deviceId)}">
-            <div>
-              <div class="mac-device-name">${escapeHtml(name)}</div>
-              <div class="mac-device-id mono">${escapeHtml(shortId)}</div>
-            </div>
-            ${isPuffco ? '<span class="mac-puffco-badge">Puffco</span>' : '<span class="card-meta">Connect →</span>'}
-          </button>
-        `;
-      })
-      .join('');
+    latestDevices = Array.isArray(devices) ? devices : [];
+    renderMacScannerList();
   });
 
   desk.onMenuAction((action) => {
@@ -1345,6 +1499,10 @@ function setupDesktopIntegration() {
 function init() {
   soundEngine.setEnabled(prefs.chime);
   applyTheme(prefs.theme);
+  const customBleInput = $('input-custom-ble-name');
+  if (customBleInput && prefs.customName) {
+    customBleInput.value = prefs.customName;
+  }
   renderMoodControls();
   renderTemplatesList();
   renderVaultList();

@@ -58,8 +58,8 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.2.1' }}
-          name: LunarPeak macOS (${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.2.1' }})
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.2.2' }}
+          name: LunarPeak macOS (${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.2.2' }})
           generate_release_notes: false
           body: |
             ## LunarPeak for macOS (macOS 27 Golden Gate, Tahoe, Sequoia & Sonoma)

@@ -490,8 +490,13 @@
         </li>
       </ol>
 
+      <div style="margin-bottom:12px;">
+        <label class="slider-label" for="input-custom-ble-name" style="display:block;font-size:12px;margin-bottom:6px;">Custom Puffco Name (optional)</label>
+        <input type="text" class="text-input" id="input-custom-ble-name" maxlength="32" placeholder="e.g. Lunar, My Peak (works with any name)" />
+      </div>
+
       <div style="display:flex; flex-direction:column; gap:10px;">
-        <button class="btn btn-primary btn-block" id="btn-modal-connect" type="button">Connect Puffco (Best for iPhone)</button>
+        <button class="btn btn-primary btn-block" id="btn-modal-connect" type="button">Connect Puffco (Any Name)</button>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
           <button class="btn btn-secondary btn-sm" id="btn-modal-scan-all" type="button">Scan All BLE</button>
           <button class="btn btn-secondary btn-sm" id="btn-modal-scan-filtered" type="button">Filtered Scan</button>
@@ -602,6 +607,13 @@
         <span class="status-dot connecting"></span>
         <span id="mac-scan-status">Scanning nearby Bluetooth devices… Hold Peak button ~6s until BLUE if not listed.</span>
       </div>
+      <div class="mac-scan-toolbar">
+        <input type="search" class="text-input" id="mac-scan-search" placeholder="Search custom Puffco name or MAC…" autocomplete="off" />
+        <label class="mac-scan-toggle">
+          <input type="checkbox" id="toggle-hide-unnamed" checked />
+          <span>Hide unnamed</span>
+        </label>
+      </div>
       <div class="mac-device-list" id="mac-device-list"></div>
       <button class="btn btn-secondary btn-block" type="button" id="btn-mac-scan-cancel">Cancel Scan</button>
     </div>
@@ -609,6 +621,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=1.2.0"></script>
+  <script type="module" src="js/app.js?v=1.2.2"></script>
 </body>
 </html>

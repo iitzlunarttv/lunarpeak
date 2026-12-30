@@ -136,27 +136,42 @@ export class PuffcoBleDriver {
     return typeof navigator !== 'undefined' && Boolean(navigator.bluetooth && navigator.bluetooth.requestDevice);
   }
 
-  _buildFilteredOptions(optionalServices) {
+  _buildFilteredOptions(optionalServices, customName = '') {
+    const filters = [
+      { services: [BLE_UUID.loraxService] },
+      { services: [BLE_UUID.legacyService] },
+      { services: [BLE_UUID.pupService] },
+      { manufacturerData: [{ companyIdentifier: PUFFCO_COMPANY_ID }] },
+      { namePrefix: 'Peak' },
+      { namePrefix: 'PEAK' },
+      { namePrefix: 'Puffco' },
+      { namePrefix: 'PUFFCO' },
+      { namePrefix: 'Proxy' },
+      { namePrefix: 'PROXY' },
+      ...PUFFCO_OUI_PREFIXES.map((p) => ({ namePrefix: p })),
+    ];
+
+    const cleaned = String(customName || '').trim();
+    if (cleaned) {
+      const variants = new Set([
+        cleaned,
+        cleaned.toLowerCase(),
+        cleaned.toUpperCase(),
+        cleaned[0].toUpperCase() + cleaned.slice(1),
+      ]);
+      for (const v of variants) {
+        filters.unshift({ namePrefix: v });
+      }
+    }
+
     return {
-      filters: [
-        { services: [BLE_UUID.loraxService] },
-        { services: [BLE_UUID.legacyService] },
-        { services: [BLE_UUID.pupService] },
-        { manufacturerData: [{ companyIdentifier: PUFFCO_COMPANY_ID }] },
-        { namePrefix: 'Peak' },
-        { namePrefix: 'PEAK' },
-        { namePrefix: 'Puffco' },
-        { namePrefix: 'PUFFCO' },
-        { namePrefix: 'Proxy' },
-        { namePrefix: 'PROXY' },
-        ...PUFFCO_OUI_PREFIXES.map((p) => ({ namePrefix: p })),
-      ],
+      filters,
       optionalServices,
       optionalManufacturerData: [PUFFCO_COMPANY_ID],
     };
   }
 
-  async connect({ scanAll = null, reuseDevice = null } = {}) {
+  async connect({ scanAll = null, reuseDevice = null, customName = '' } = {}) {
     if (!PuffcoBleDriver.isSupported()) {
       throw new Error(
         'Web Bluetooth is unavailable in this browser. On iPhone/iPad, open this link inside Path Browser or Bluefy (not Safari).'
@@ -177,25 +192,23 @@ export class PuffcoBleDriver {
         BLE_UUID.deviceInfo,
       ];
 
-      // On iOS (Path Browser / Bluefy) and inside LunarPeak macOS Desktop (which shows
-      // our custom in-app CoreBluetooth picker with Puffco devices pinned at top),
-      // use acceptAllDevices so custom-named and MAC-named Peaks always appear.
-      const isElectron = typeof window !== 'undefined' && Boolean(window.lunarDesktop?.isElectron);
-      const useBroadScan = scanAll !== null ? scanAll : (isIOSBrowser() || isElectron);
+      // Default to broad BLE scan everywhere (macOS app, iOS, Chrome/Edge) so Puffco
+      // devices with ANY custom name or MAC-only name always appear and connect reliably.
+      const useBroadScan = scanAll !== null ? scanAll : true;
 
       if (reuseDevice) {
         this.device = reuseDevice;
       } else if (useBroadScan) {
-        this._log('info', 'Scanning all nearby BLE devices (iOS-compatible mode)...');
+        this._log('info', 'Scanning all nearby BLE devices (supports any custom Puffco name)...');
         this.device = await navigator.bluetooth.requestDevice({
           acceptAllDevices: true,
           optionalServices,
         });
       } else {
-        this._log('info', 'Scanning for Puffco devices (LORAX, Legacy, OUI & Company ID)...');
+        this._log('info', `Scanning for Puffco devices${customName ? ` (including "${customName}")` : ''}...`);
         try {
           this.device = await navigator.bluetooth.requestDevice(
-            this._buildFilteredOptions(optionalServices)
+            this._buildFilteredOptions(optionalServices, customName)
           );
         } catch (err) {
           if (err?.name === 'NotFoundError') throw err;
