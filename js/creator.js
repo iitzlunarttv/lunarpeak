@@ -3,6 +3,7 @@
 
 export function buildOverlayUrl({
   origin,
+  baseHref,
   style = 'pill',
   handle = '@iitzlunarttv',
   showDabs = true,
@@ -10,7 +11,9 @@ export function buildOverlayUrl({
   accent = '#d8b474',
   sse = false,
 }) {
-  const base = `${String(origin || location.origin).replace(/\/$/, '')}/overlay.html`;
+  const resolved = new URL('overlay.html', baseHref || (origin ? `${String(origin).replace(/\/$/, '')}/` : location.href));
+  resolved.search = '';
+  resolved.hash = '';
   const params = new URLSearchParams({
     style,
     handle: String(handle || '@iitzlunarttv').trim(),
@@ -19,7 +22,8 @@ export function buildOverlayUrl({
     accent: String(accent || '#d8b474'),
   });
   if (sse) params.set('sse', '1');
-  return `${base}?${params.toString()}`;
+  resolved.search = params.toString();
+  return resolved.toString();
 }
 
 export function drawFlexCardCanvas(canvas, {

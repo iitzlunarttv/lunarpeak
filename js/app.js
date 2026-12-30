@@ -1471,7 +1471,7 @@ function getCurrentBgHex() {
 
 function renderOverlayStudio() {
   const url = buildOverlayUrl({
-    origin: location.origin,
+    baseHref: location.href,
     style: prefs.overlayStyle || 'pill',
     handle: prefs.creatorHandle || '@iitzlunarttv',
     showDabs: prefs.overlayDabs !== false,
@@ -2465,7 +2465,7 @@ function bindEvents() {
   });
 
   $('btn-popout-overlay')?.addEventListener('click', () => {
-    const url = $('input-overlay-url')?.value || `${location.origin}/overlay.html`;
+    const url = $('input-overlay-url')?.value || new URL('overlay.html', location.href).toString();
     if (window.lunarDesktop?.openOverlayPreview) {
       window.lunarDesktop.openOverlayPreview(url);
     } else {
