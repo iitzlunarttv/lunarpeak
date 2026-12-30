@@ -38,6 +38,7 @@ export function drawFlexCardCanvas(canvas, {
   accent = '#d8b474',
   bgHex = '#0b0d12',
   creatorBadge = true,
+  roleBadge = '',
 }) {
   const W = 1200;
   const H = 630;
@@ -87,7 +88,7 @@ export function drawFlexCardCanvas(canvas, {
   ctx.strokeStyle = `${accent}55`;
   ctx.stroke();
 
-  // Top Header: Crest + App Name + Creator Pill
+  // Top Header: Crest + App Name + Role / Creator Pill
   ctx.save();
   ctx.translate(92, 92);
   ctx.strokeStyle = accent;
@@ -115,8 +116,10 @@ export function drawFlexCardCanvas(canvas, {
   ctx.font = '600 18px "JetBrains Mono", monospace';
   ctx.fillText(`${deviceName}  •  ${chamber}`, 156, 147);
 
-  if (creatorBadge && handle) {
-    const label = `★ CREATOR  ${handle}`;
+  if ((creatorBadge && handle) || roleBadge) {
+    const label = roleBadge
+      ? `${roleBadge}${handle ? `  ${handle}` : ''}`
+      : `★ CREATOR  ${handle}`;
     ctx.font = '700 17px "JetBrains Mono", monospace';
     const tw = ctx.measureText(label).width;
     const bw = tw + 36;

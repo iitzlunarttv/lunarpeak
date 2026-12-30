@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=2.0.0" />
+  <link rel="stylesheet" href="css/styles.css?v=2.2.0" />
 </head>
 <body>
   <div class="app-shell">
@@ -48,6 +48,16 @@
         </button>
       </div>
     </header>
+
+    <!-- Developer Live Telemetry HUD Bar (toggled in Admin/Dev Suite) -->
+    <div class="dev-hud-bar mono" id="dev-hud-bar" hidden>
+      <span class="dev-hud-tag">⚡ DEV</span>
+      <span id="dev-hud-fps">60fps</span>
+      <span id="dev-hud-proto">IDLE</span>
+      <span id="dev-hud-temp">24.0°C</span>
+      <span id="dev-hud-power">0.0W</span>
+      <span id="dev-hud-pkts">PKT 0</span>
+    </div>
 
     <main class="views-wrap">
       <!-- Quick Connect / iOS Setup Banner (hidden once connected) -->
@@ -269,6 +279,17 @@
 
           <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border-subtle);">
             <div class="card-header" style="margin-bottom:8px;">
+              <h3 class="setting-title">Special &amp; Role-Exclusive Colors</h3>
+              <label class="mac-scan-toggle" style="font-size:11px;">
+                <input type="checkbox" id="toggle-special-led-sync" />
+                <span>Live LED Cycle</span>
+              </label>
+            </div>
+            <div class="special-colors-grid" id="lights-special-colors"></div>
+          </div>
+
+          <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border-subtle);">
+            <div class="card-header" style="margin-bottom:8px;">
               <h3 class="setting-title">Unlocked Achievement Colors</h3>
               <span class="card-meta" id="lights-unlock-count">0 unlocked</span>
             </div>
@@ -335,20 +356,21 @@
 
         <div class="card">
           <div class="card-header">
-            <h2 class="card-title">App Themes &amp; Unlockable Editions</h2>
-            <span class="card-meta">Earn trophies to unlock</span>
+            <h2 class="card-title">App Themes &amp; Exclusive Editions</h2>
+            <span class="card-meta">Trophies, Admin &amp; Dev</span>
           </div>
           <div class="themes-grid" id="themes-grid"></div>
         </div>
       </section>
 
-      <!-- ==================== TAB 4: STUDIO (ACHIEVEMENTS, CUSTOM EVERYTHING & CREATOR) ==================== -->
-      <section class="view-panel" id="view-studio" aria-label="LunarPeak Studio, Achievements and Creator Tools">
-        <div class="card" style="padding:10px 12px;">
-          <div class="segmented studio-segmented" role="tablist" style="width:100%; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr));">
+      <!-- ==================== TAB 4: STUDIO (ACHIEVEMENTS, CUSTOM EVERYTHING, CREATOR, ADMIN/DEV) ==================== -->
+      <section class="view-panel" id="view-studio" aria-label="LunarPeak Studio, Achievements, Creator and Admin/Dev Tools">
+        <div class="card" style="padding:10px 10px;">
+          <div class="segmented studio-segmented-4" role="tablist">
             <button type="button" class="active" id="subtab-studio-ach" data-studio="achievements">Trophies</button>
             <button type="button" id="subtab-studio-custom" data-studio="custom">Customize</button>
             <button type="button" id="subtab-studio-creator" data-studio="creator">Creator</button>
+            <button type="button" id="subtab-studio-admin" data-studio="admin">Admin/Dev</button>
           </div>
         </div>
 
@@ -360,7 +382,7 @@
                 <div class="rank-emblem" id="rank-emblem">🌑</div>
                 <div>
                   <div class="rank-name" id="rank-name">New Moon</div>
-                  <div class="rank-sub" id="rank-sub">0 XP • 0 / 18 Achievements</div>
+                  <div class="rank-sub" id="rank-sub">0 XP • 0 / 30 Achievements</div>
                 </div>
               </div>
               <span class="ach-xp" id="rank-next-label">Next: 150 XP</span>
@@ -368,6 +390,17 @@
             <div class="progress-bar-track">
               <div class="progress-bar-fill" id="rank-progress-fill" style="width:0%;"></div>
             </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Special &amp; Role-Exclusive FX Colors</h2>
+              <button class="btn btn-ghost btn-sm" id="btn-clear-special-fx" type="button">Clear FX</button>
+            </div>
+            <p class="banner-desc" style="margin-bottom:10px;">
+              Animated gradient accents &amp; live glow effects. Unlock Mythic FX with XP, or enable <strong>Admin</strong> / <strong>Developer</strong> Mode for exclusive tiers.
+            </p>
+            <div class="special-colors-grid" id="studio-special-colors"></div>
           </div>
 
           <div class="card">
@@ -381,7 +414,15 @@
           <div class="card">
             <div class="card-header">
               <h2 class="card-title">Trophies &amp; Unlocks</h2>
-              <span class="card-meta" id="ach-summary-meta">0 / 18 earned</span>
+              <span class="card-meta" id="ach-summary-meta">0 / 30 earned</span>
+            </div>
+            <div class="ach-filter-row">
+              <div class="segmented" role="tablist">
+                <button type="button" class="active" data-ach-filter="all">All</button>
+                <button type="button" data-ach-filter="earned">Earned</button>
+                <button type="button" data-ach-filter="locked">Locked</button>
+              </div>
+              <span class="card-meta" id="ach-admin-hint" hidden>Admin: tap trophy to toggle</span>
             </div>
             <div class="ach-grid" id="achievements-grid"></div>
           </div>
@@ -563,6 +604,182 @@
               <button class="btn btn-secondary btn-sm" id="btn-export-creator-pack" type="button">Export Creator Pack</button>
               <button class="btn btn-secondary btn-sm" id="btn-import-creator-pack" type="button">Import Creator Pack</button>
               <input type="file" id="input-import-creator-pack" accept=".json,application/json" hidden />
+            </div>
+          </div>
+        </div>
+
+        <!-- Studio Sub-panel 4: Admin & Developer Suite -->
+        <div id="studio-panel-admin" hidden>
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Role Access &amp; Exclusive Perks</h2>
+              <span class="creator-crown-pill role-admin" id="admin-role-status-pill">STANDARD</span>
+            </div>
+
+            <div class="setting-row" style="padding-top:4px;">
+              <div>
+                <div class="setting-title">Admin Mode (🛡 ADMIN)</div>
+                <div class="setting-desc">Unlocks 4 Admin Special Colors, Admin Sovereign theme, custom badge, extended temp limits &amp; trophy manager</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="toggle-admin-mode" />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Developer Mode (⚡ DEV)</div>
+                <div class="setting-desc">Unlocks 4 Dev Special Colors (Matrix/Chroma), Dev Matrix &amp; Cybergrid themes, Live Telemetry HUD &amp; BLE Inspector</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="toggle-dev-mode" />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+
+            <div class="setting-row" style="flex-direction:column; align-items:stretch;">
+              <div class="setting-title">Custom Header &amp; Flex Card Role Badge</div>
+              <div class="setting-desc">Override the badge shown next to your app title (e.g. ADMIN, OWNER, DEV, STAFF)</div>
+              <div class="input-inline" style="margin-top:6px;">
+                <input type="text" class="text-input" id="input-role-badge-label" maxlength="16" placeholder="Auto (ADMIN / DEV)" />
+                <button class="btn btn-secondary btn-sm" id="btn-save-role-badge" type="button">Apply</button>
+              </div>
+            </div>
+
+            <div class="setting-row" style="flex-direction:column; align-items:stretch;">
+              <div class="setting-title">Optional Access Passcode Lock</div>
+              <div class="setting-desc" id="admin-pin-status">Unlocked (Owner Mode) — set a PIN to guard Admin/Dev toggles on shared devices</div>
+              <div class="input-inline" style="margin-top:6px;">
+                <input type="password" class="text-input mono" id="input-admin-pin" maxlength="12" placeholder="Set or clear PIN (blank = remove)" />
+                <button class="btn btn-secondary btn-sm" id="btn-set-admin-pin" type="button">Save PIN</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" id="admin-controls-card">
+            <div class="card-header">
+              <h2 class="card-title">Admin Options &amp; Overrides</h2>
+              <span class="creator-crown-pill role-admin">🛡 ADMIN</span>
+            </div>
+
+            <div class="role-locked-note" id="admin-locked-note">
+              Turn on <strong>Admin Mode</strong> or <strong>Developer Mode</strong> above to unlock Admin controls, special Admin colors, and trophy management.
+            </div>
+
+            <div id="admin-controls-body" hidden>
+              <div class="setting-row" style="padding-top:4px;">
+                <div>
+                  <div class="setting-title">Extended Temp &amp; Time Range</div>
+                  <div class="setting-desc">Expands Profile Editor &amp; Quick Tune bounds to 350°F–650°F and 15s–180s</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="toggle-admin-overclock" />
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-title">Tap Trophies to Grant / Revoke</div>
+                  <div class="setting-desc">Tap any achievement card in the Trophies tab to toggle it directly</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="toggle-admin-tap-grant" checked />
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+
+              <div style="margin-top:12px;">
+                <div class="setting-title">Achievement &amp; XP Controls</div>
+                <div class="admin-action-grid">
+                  <button class="btn btn-primary btn-sm" id="btn-admin-unlock-all" type="button">Unlock All 30</button>
+                  <button class="btn btn-secondary btn-sm" id="btn-admin-unlock-next" type="button">Unlock Next</button>
+                  <button class="btn btn-secondary btn-sm" id="btn-admin-add-xp" type="button">+500 Bonus XP</button>
+                  <button class="btn btn-danger btn-sm" id="btn-admin-reset-ach" type="button">Reset Trophies</button>
+                </div>
+              </div>
+
+              <div class="setting-row" style="flex-direction:column; align-items:stretch; margin-top:8px;">
+                <div class="setting-title">Flex Card Dab Counter Override (Local)</div>
+                <div class="setting-desc">Showcase a custom lifetime dab count on Flex Cards without modifying hardware</div>
+                <div class="input-inline" style="margin-top:6px;">
+                  <input type="number" class="text-input mono" id="input-admin-dab-override" min="0" max="999999" placeholder="Blank = use live device dabs" />
+                  <button class="btn btn-secondary btn-sm" id="btn-apply-dab-override" type="button">Set</button>
+                </div>
+              </div>
+
+              <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border-subtle);">
+                <div class="setting-title">Full App State Backup (Admin Transfer)</div>
+                <div class="admin-action-grid">
+                  <button class="btn btn-secondary btn-sm" id="btn-admin-export-all" type="button">Export Full Backup</button>
+                  <button class="btn btn-secondary btn-sm" id="btn-admin-import-all" type="button">Restore Backup</button>
+                  <input type="file" id="input-admin-import-all" accept=".json,application/json" hidden />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" id="dev-controls-card">
+            <div class="card-header">
+              <h2 class="card-title">Developer Suite &amp; BLE Inspector</h2>
+              <span class="creator-crown-pill role-dev">⚡ DEV</span>
+            </div>
+
+            <div class="role-locked-note" id="dev-locked-note">
+              Turn on <strong>Developer Mode</strong> above to access the Live Telemetry HUD, Dev Special Colors (Matrix/Chroma), Simulator Injectors, and Raw BLE State Inspector.
+            </div>
+
+            <div id="dev-controls-body" hidden>
+              <div class="setting-row" style="padding-top:4px;">
+                <div>
+                  <div class="setting-title">Live Dev Telemetry HUD Bar</div>
+                  <div class="setting-desc">Pin real-time FPS, protocol, raw °C, wattage &amp; packet counter below topbar</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="toggle-dev-hud" />
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-title">UI Layout Grid Outlines</div>
+                  <div class="setting-desc">Show dashed green bounding boxes for responsive layout QA</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="toggle-dev-grid" />
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+
+              <div style="margin-top:12px;">
+                <div class="setting-title">Simulator &amp; Hardware Dev Injectors</div>
+                <div class="admin-action-grid">
+                  <button class="btn btn-secondary btn-sm" id="btn-dev-sim-dabs" type="button">Sim +100 Dabs</button>
+                  <button class="btn btn-secondary btn-sm" id="btn-dev-sim-chamber" type="button">Cycle Chamber</button>
+                  <button class="btn btn-secondary btn-sm" id="btn-dev-sim-preheat" type="button">Instant Ready</button>
+                  <button class="btn btn-secondary btn-sm" id="btn-dev-test-unlock" type="button">Test Fanfare FX</button>
+                </div>
+              </div>
+
+              <div style="margin-top:12px;">
+                <div class="setting-title">BLE &amp; App Diagnostics</div>
+                <div class="admin-action-grid">
+                  <button class="btn btn-primary btn-sm" id="btn-dev-dump-state" type="button">Dump State JSON</button>
+                  <button class="btn btn-secondary btn-sm" id="btn-dev-copy-state" type="button">Copy Inspector</button>
+                  <button class="btn btn-secondary btn-sm" id="btn-dev-force-sync" type="button">Force BLE Sync</button>
+                  <button class="btn btn-danger btn-sm" id="btn-dev-clear-packets" type="button">Clear Inspector</button>
+                </div>
+              </div>
+
+              <div style="margin-top:12px;">
+                <div class="card-header" style="margin-bottom:6px;">
+                  <span class="setting-title">Live Protocol &amp; State Inspector</span>
+                  <span class="card-meta mono" id="dev-packet-count">0 events</span>
+                </div>
+                <div class="dev-packet-box" id="dev-packet-box">Developer inspector ready. Connect a Puffco or Demo Simulator, or tap "Dump State JSON".</div>
+              </div>
             </div>
           </div>
         </div>

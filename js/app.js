@@ -25,6 +25,12 @@ import {
 } from './library.js';
 import {
   ACHIEVEMENTS,
+  SPECIAL_COLORS,
+  adminAddBonusXp,
+  adminGrantAllAchievements,
+  adminResetAchievements,
+  adminToggleAchievement,
+  adminUnlockNextAchievement,
   appendSessionEntry,
   clearSessionHistory,
   deleteCustomMood,
@@ -50,25 +56,33 @@ const PREFS_KEY = 'lunarpeak.prefs.v1';
 const DIAL_ARC_LEN = 433.54;
 
 const THEMES = [
-  { id: 'lunar',      name: 'Lunar',      sub: 'Moonlit Obsidian',  bg: '#0b0d12', accent: '#e2c799' },
-  { id: 'onyx',       name: 'Onyx',       sub: 'Matte Graphite',    bg: '#0c0d0f', accent: '#f59e0b' },
-  { id: 'pearl',      name: 'Pearl',      sub: 'Ceramic Light',     bg: '#f3f1ec', accent: '#b47b38' },
-  { id: 'flourish',   name: 'Flourish',   sub: 'Anodized Forest',   bg: '#0c1410', accent: '#d98a4e' },
-  { id: 'desert',     name: 'Desert',     sub: 'Copper Sand',       bg: '#14110e', accent: '#e07a5f' },
-  { id: 'guardian',   name: 'Guardian',   sub: 'Titanium Steel',    bg: '#0f1216', accent: '#38bdf8' },
-  { id: 'daybreak',   name: 'Daybreak',   sub: 'Solar Dusk',        bg: '#101216', accent: '#f97316' },
-  { id: 'midnight',   name: 'Midnight',   sub: 'Night Owl Unlock',  bg: '#090a16', accent: '#818cf8', requiresUnlock: true, unlockHint: 'Night Owl' },
-  { id: 'cyberjade',  name: 'Cyber Jade', sub: 'Vault Unlock',      bg: '#07120f', accent: '#10b981', requiresUnlock: true, unlockHint: 'Vault Curator' },
-  { id: 'nebula',     name: 'Nebula',     sub: '100 Dabs Unlock',   bg: '#0b0a14', accent: '#2dd4bf', requiresUnlock: true, unlockHint: '100 Dabs' },
-  { id: 'solarflare', name: 'Solar',      sub: '500 Dabs Unlock',   bg: '#140c0a', accent: '#ff5e5b', requiresUnlock: true, unlockHint: '500 Dabs' },
-  { id: 'eclipse',    name: 'Eclipse',    sub: '1,000 Dabs Unlock', bg: '#0f080a', accent: '#ef4444', requiresUnlock: true, unlockHint: '1,000 Dabs' },
-  { id: 'creator',    name: 'Creator',    sub: 'Creator Gold',      bg: '#09090b', accent: '#ffd166', requiresUnlock: true, unlockHint: 'Creator Mode' },
+  { id: 'lunar',      name: 'Lunar',       sub: 'Moonlit Obsidian',  bg: '#0b0d12', accent: '#e2c799' },
+  { id: 'onyx',       name: 'Onyx',        sub: 'Matte Graphite',    bg: '#0c0d0f', accent: '#f59e0b' },
+  { id: 'pearl',      name: 'Pearl',       sub: 'Ceramic Light',     bg: '#f3f1ec', accent: '#b47b38' },
+  { id: 'flourish',   name: 'Flourish',    sub: 'Anodized Forest',   bg: '#0c1410', accent: '#d98a4e' },
+  { id: 'desert',     name: 'Desert',      sub: 'Copper Sand',       bg: '#14110e', accent: '#e07a5f' },
+  { id: 'guardian',   name: 'Guardian',    sub: 'Titanium Steel',    bg: '#0f1216', accent: '#38bdf8' },
+  { id: 'daybreak',   name: 'Daybreak',    sub: 'Solar Dusk',        bg: '#101216', accent: '#f97316' },
+  { id: 'midnight',   name: 'Midnight',    sub: 'Night Owl Unlock',  bg: '#090a16', accent: '#818cf8', requiresUnlock: true, unlockHint: 'Night Owl' },
+  { id: 'cyberjade',  name: 'Cyber Jade',  sub: 'Vault Unlock',      bg: '#07120f', accent: '#10b981', requiresUnlock: true, unlockHint: 'Vault Curator' },
+  { id: 'vaporwave',  name: 'Vaporwave',   sub: '10 Sessions',       bg: '#0e0717', accent: '#ff6b9d', requiresUnlock: true, unlockHint: 'Deca Dabber' },
+  { id: 'sakura',     name: 'Sakura',      sub: 'Flex Share Unlock', bg: '#120b10', accent: '#f472b6', requiresUnlock: true, unlockHint: 'Flex Icon' },
+  { id: 'nebula',     name: 'Nebula',      sub: '100 Dabs Unlock',   bg: '#0b0a14', accent: '#2dd4bf', requiresUnlock: true, unlockHint: '100 Dabs' },
+  { id: 'solarflare', name: 'Solar',       sub: '500 Dabs Unlock',   bg: '#140c0a', accent: '#ff5e5b', requiresUnlock: true, unlockHint: '500 Dabs' },
+  { id: 'eclipse',    name: 'Eclipse',     sub: '1,000 Dabs Unlock', bg: '#0f080a', accent: '#ef4444', requiresUnlock: true, unlockHint: '1,000 Dabs' },
+  { id: 'voidgold',   name: 'Void Gold',   sub: '2,500 Dabs Unlock', bg: '#050507', accent: '#facc15', requiresUnlock: true, unlockHint: '2,500 Dabs' },
+  { id: 'prismatic',  name: 'Cosmic Prism',sub: '5,000 Dabs Unlock', bg: '#090814', accent: '#d946ef', requiresUnlock: true, unlockHint: '5,000 Dabs' },
+  { id: 'creator',    name: 'Creator',     sub: 'Creator Gold',      bg: '#09090b', accent: '#ffd166', requiresUnlock: true, unlockHint: 'Creator Mode' },
+  { id: 'admin',      name: 'Sovereign',   sub: 'Admin Exclusive',   bg: '#0b060a', accent: '#ff2e63', requiresUnlock: true, roleTier: 'admin', unlockHint: 'Admin Mode' },
+  { id: 'developer',  name: 'Dev Matrix',  sub: 'Dev Exclusive',     bg: '#040b07', accent: '#00ff88', requiresUnlock: true, roleTier: 'dev',   unlockHint: 'Developer Mode' },
+  { id: 'devcyber',   name: 'Dev Cyber',   sub: 'Dev Exclusive',     bg: '#050914', accent: '#00f5ff', requiresUnlock: true, roleTier: 'dev',   unlockHint: 'Developer Mode' },
 ];
 
 const MOOD_SWATCHES = [
-  '#e2c799', '#f59e0b', '#f97316', '#ef4444',
-  '#f43f5e', '#10b981', '#14b8a6', '#38bdf8',
-  '#3b82f6', '#eab308', '#84cc16', '#f8fafc',
+  '#e2c799', '#f59e0b', '#f97316', '#ef4444', '#ff2e63', '#f43f5e',
+  '#fb7185', '#ec4899', '#d946ef', '#c084fc', '#a855f7', '#818cf8',
+  '#6366f1', '#3b82f6', '#38bdf8', '#00f5ff', '#2dd4bf', '#14b8a6',
+  '#10b981', '#00ff88', '#84cc16', '#facc15', '#fde047', '#f8fafc',
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -87,6 +101,16 @@ let currentSessionPeakF = 0;
 let currentSessionBoosts = 0;
 let lastSessionEndedAt = 0;
 let lastOverlayPushMs = 0;
+let achFilter = 'all';
+let devPacketCount = 0;
+let devPacketLines = [];
+let devFps = 60;
+let devFpsFrames = 0;
+let devFpsLastMs = performance.now();
+let devHudLoopActive = false;
+let specialLedTimer = null;
+let activeSpecialMood = null;
+let specialLedStep = 0;
 let overlayChannel = null;
 try { overlayChannel = new BroadcastChannel('lunarpeak-overlay'); } catch {}
 
@@ -117,6 +141,8 @@ function loadPrefs() {
     customName: '',
     appTitle: '',
     customTheme: null, // { accent, bg, surface }
+    specialFxId: '',
+    specialLedSync: false,
     dialStyle: 'classic',
     dialGlow: 10,
     radius: 'sleek',
@@ -126,6 +152,15 @@ function loadPrefs() {
     overlayStyle: 'pill',
     overlayDabs: true,
     overlayBatt: true,
+    adminMode: false,
+    devMode: false,
+    roleBadgeLabel: '',
+    adminPin: '',
+    adminOverclock: false,
+    adminTapGrant: true,
+    adminDabOverride: null,
+    devHud: false,
+    devGrid: false,
   };
   try {
     const raw = localStorage.getItem(PREFS_KEY);
@@ -201,7 +236,130 @@ function showToast(msg) {
   toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
 }
 
+function getUnlockOpts() {
+  return {
+    unlockAll: Boolean(prefs.creatorUnlockAll),
+    isAdmin: Boolean(prefs.adminMode || prefs.devMode),
+    isDev: Boolean(prefs.devMode),
+  };
+}
+
+function getActiveRoleBadgeInfo() {
+  const customLabel = (prefs.roleBadgeLabel || '').trim();
+  if (prefs.devMode) {
+    return {
+      visible: true,
+      cls: 'creator-crown-pill role-dev',
+      text: customLabel ? `⚡ ${customLabel}` : '⚡ DEV',
+      flexText: customLabel ? `⚡ ${customLabel}` : '⚡ DEVELOPER',
+    };
+  }
+  if (prefs.adminMode) {
+    return {
+      visible: true,
+      cls: 'creator-crown-pill role-admin',
+      text: customLabel ? `🛡 ${customLabel}` : '🛡 ADMIN',
+      flexText: customLabel ? `🛡 ${customLabel}` : '🛡 ADMIN',
+    };
+  }
+  if (prefs.creatorMode) {
+    return {
+      visible: true,
+      cls: 'creator-crown-pill',
+      text: `★ ${prefs.creatorHandle || 'CREATOR'}`,
+      flexText: '',
+    };
+  }
+  return { visible: false, cls: 'creator-crown-pill', text: '', flexText: '' };
+}
+
+function logDevPacket(tag, msg) {
+  devPacketCount += 1;
+  const ts = new Date().toTimeString().slice(0, 8);
+  devPacketLines.push(`[${ts}] [${tag}] ${msg}`);
+  if (devPacketLines.length > 80) devPacketLines.shift();
+  const box = $('dev-packet-box');
+  if (box && prefs.devMode) {
+    box.textContent = devPacketLines.join('\n');
+    box.scrollTop = box.scrollHeight;
+  }
+  if ($('dev-packet-count')) {
+    $('dev-packet-count').textContent = `${devPacketCount} events`;
+  }
+  if ($('dev-hud-pkts')) {
+    $('dev-hud-pkts').textContent = `PKT ${devPacketCount}`;
+  }
+}
+
+function updateDevHudTelemetry(st) {
+  if (!prefs.devMode || !prefs.devHud) return;
+  if ($('dev-hud-fps')) $('dev-hud-fps').textContent = `${devFps}fps`;
+  if ($('dev-hud-proto')) {
+    $('dev-hud-proto').textContent = st?.connected ? (st.family || 'BLE').toUpperCase() : 'IDLE';
+  }
+  if ($('dev-hud-temp')) {
+    $('dev-hud-temp').textContent = `${Number(st?.heaterTempC || 24).toFixed(1)}°C`;
+  }
+  if ($('dev-hud-power')) {
+    $('dev-hud-power').textContent = `${Number(st?.heaterPowerW || 0).toFixed(1)}W`;
+  }
+  if ($('dev-hud-pkts')) {
+    $('dev-hud-pkts').textContent = `PKT ${devPacketCount}`;
+  }
+}
+
+function ensureDevFpsLoop() {
+  if (!prefs.devMode || !prefs.devHud) {
+    devHudLoopActive = false;
+    return;
+  }
+  if (devHudLoopActive) return;
+  devHudLoopActive = true;
+  devFpsFrames = 0;
+  devFpsLastMs = performance.now();
+
+  const tick = (now) => {
+    if (!devHudLoopActive || !prefs.devMode || !prefs.devHud) {
+      devHudLoopActive = false;
+      return;
+    }
+    devFpsFrames += 1;
+    if (now - devFpsLastMs >= 1000) {
+      devFps = Math.min(120, Math.round((devFpsFrames * 1000) / Math.max(1, now - devFpsLastMs)));
+      devFpsFrames = 0;
+      devFpsLastMs = now;
+      updateDevHudTelemetry(deviceState);
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+function stopSpecialLedSync() {
+  if (specialLedTimer) {
+    clearInterval(specialLedTimer);
+    specialLedTimer = null;
+  }
+}
+
+function startSpecialLedSync(special) {
+  stopSpecialLedSync();
+  activeSpecialMood = special || null;
+  specialLedStep = 0;
+  if (!prefs.specialLedSync || !special?.palette?.length) return;
+  specialLedTimer = setInterval(() => {
+    if (!prefs.specialLedSync || !activeDriver?.connected || !deviceState?.lanternOn || !activeSpecialMood?.palette?.length) {
+      return;
+    }
+    specialLedStep = (specialLedStep + 1) % activeSpecialMood.palette.length;
+    const hex = activeSpecialMood.palette[specialLedStep];
+    const rgb = hexToRgb(hex);
+    activeDriver.setLantern(true, { ...rgb, anim: 1 }).catch(() => {});
+  }, 1600);
+}
+
 function appendLog({ time, level, msg }) {
+  logDevPacket((level || 'info').toUpperCase(), msg);
   const box = $('ble-log-box');
   if (!box) return;
   const ts = (time || new Date()).toTimeString().slice(0, 8);
@@ -228,7 +386,7 @@ function hexToRgba(hex, alpha = 0.16) {
 
 function clearCustomColorOverrides() {
   const root = document.documentElement;
-  ['--accent', '--accent-soft', '--bg-app', '--bg-surface', '--bg-elevated', '--bg-glass'].forEach((prop) => {
+  ['--accent', '--accent-soft', '--bg-app', '--bg-surface', '--bg-elevated', '--bg-glass', '--special-gradient'].forEach((prop) => {
     root.style.removeProperty(prop);
   });
 }
@@ -257,16 +415,40 @@ function applyCustomEverything() {
     }
   }
 
-  soundEngine.setPack(prefs.chimePack || 'lunar');
-
-  // Header Creator Crown Badge
-  const badge = $('header-creator-badge');
-  if (badge) {
-    badge.hidden = !prefs.creatorMode;
-    badge.textContent = `★ ${prefs.creatorHandle || 'CREATOR'}`;
+  // Apply Special Color FX if active and unlocked
+  const activeSp = prefs.specialFxId
+    ? SPECIAL_COLORS.find((s) => s.id === prefs.specialFxId)
+    : null;
+  if (activeSp) {
+    root.setAttribute('data-special-fx', activeSp.fx);
+    root.style.setProperty('--special-gradient', activeSp.gradient);
+    root.style.setProperty('--accent', activeSp.hex);
+    root.style.setProperty('--accent-soft', hexToRgba(activeSp.hex, 0.20));
+  } else {
+    root.removeAttribute('data-special-fx');
   }
 
-  // Sync forge form controls if rendered
+  soundEngine.setPack(prefs.chimePack || 'lunar');
+
+  // Header Role / Creator Badge
+  const badge = $('header-creator-badge');
+  if (badge) {
+    const info = getActiveRoleBadgeInfo();
+    badge.hidden = !info.visible;
+    badge.className = info.cls;
+    badge.textContent = info.text;
+  }
+
+  // Developer HUD & Layout Grid Outlines
+  const hud = $('dev-hud-bar');
+  if (hud) {
+    hud.hidden = !(prefs.devMode && prefs.devHud);
+  }
+  document.body.classList.toggle('dev-grid-debug', Boolean(prefs.devMode && prefs.devGrid));
+  ensureDevFpsLoop();
+  updateDevHudTelemetry(deviceState);
+
+  // Sync forge & role form controls if rendered
   if ($('input-custom-app-title')) $('input-custom-app-title').value = prefs.appTitle || '';
   if ($('forge-glow')) $('forge-glow').value = String(prefs.dialGlow ?? 10);
   if ($('forge-glow-val')) $('forge-glow-val').textContent = `${prefs.dialGlow ?? 10}px`;
@@ -275,6 +457,7 @@ function applyCustomEverything() {
     b.classList.toggle('active', b.dataset.radiusOpt === (prefs.radius || 'sleek'));
   });
   if ($('select-chime-pack')) $('select-chime-pack').value = prefs.chimePack || 'lunar';
+  if ($('toggle-special-led-sync')) $('toggle-special-led-sync').checked = Boolean(prefs.specialLedSync);
 
   if ($('toggle-creator-mode')) $('toggle-creator-mode').checked = Boolean(prefs.creatorMode);
   if ($('toggle-creator-unlock-all')) $('toggle-creator-unlock-all').checked = Boolean(prefs.creatorUnlockAll);
@@ -282,32 +465,86 @@ function applyCustomEverything() {
   if ($('select-overlay-style')) $('select-overlay-style').value = prefs.overlayStyle || 'pill';
   if ($('toggle-overlay-dabs')) $('toggle-overlay-dabs').checked = prefs.overlayDabs !== false;
   if ($('toggle-overlay-batt')) $('toggle-overlay-batt').checked = prefs.overlayBatt !== false;
+
+  renderAdminDevPanel();
+}
+
+function renderAdminDevPanel() {
+  const isAdmin = Boolean(prefs.adminMode || prefs.devMode);
+  const isDev = Boolean(prefs.devMode);
+
+  if ($('toggle-admin-mode')) $('toggle-admin-mode').checked = Boolean(prefs.adminMode);
+  if ($('toggle-dev-mode')) $('toggle-dev-mode').checked = isDev;
+  if ($('input-role-badge-label') && document.activeElement !== $('input-role-badge-label')) {
+    $('input-role-badge-label').value = prefs.roleBadgeLabel || '';
+  }
+
+  const statusPill = $('admin-role-status-pill');
+  if (statusPill) {
+    if (isDev) {
+      statusPill.className = 'creator-crown-pill role-dev';
+      statusPill.textContent = '⚡ DEVELOPER';
+    } else if (isAdmin) {
+      statusPill.className = 'creator-crown-pill role-admin';
+      statusPill.textContent = '🛡 ADMIN';
+    } else {
+      statusPill.className = 'creator-crown-pill';
+      statusPill.textContent = 'STANDARD';
+    }
+  }
+
+  if ($('admin-pin-status')) {
+    $('admin-pin-status').textContent = prefs.adminPin
+      ? 'PIN Protected — enter your PIN when toggling Admin/Dev roles'
+      : 'Unlocked (Owner Mode) — set a PIN to guard Admin/Dev toggles on shared devices';
+  }
+
+  if ($('admin-locked-note')) $('admin-locked-note').hidden = isAdmin;
+  if ($('admin-controls-body')) $('admin-controls-body').hidden = !isAdmin;
+  if ($('dev-locked-note')) $('dev-locked-note').hidden = isDev;
+  if ($('dev-controls-body')) $('dev-controls-body').hidden = !isDev;
+
+  if ($('toggle-admin-overclock')) $('toggle-admin-overclock').checked = Boolean(prefs.adminOverclock);
+  if ($('toggle-admin-tap-grant')) $('toggle-admin-tap-grant').checked = prefs.adminTapGrant !== false;
+  if ($('input-admin-dab-override') && document.activeElement !== $('input-admin-dab-override')) {
+    $('input-admin-dab-override').value = prefs.adminDabOverride != null ? String(prefs.adminDabOverride) : '';
+  }
+  if ($('toggle-dev-hud')) $('toggle-dev-hud').checked = Boolean(prefs.devHud);
+  if ($('toggle-dev-grid')) $('toggle-dev-grid').checked = Boolean(prefs.devGrid);
+  if ($('ach-admin-hint')) $('ach-admin-hint').hidden = !(isAdmin && prefs.adminTapGrant !== false);
 }
 
 function applyTheme(themeId, { keepCustomColors = false } = {}) {
   const found = THEMES.find((t) => t.id === themeId) || THEMES[0];
   if (found.requiresUnlock) {
-    const summary = getAchievementSummary(prefs.creatorUnlockAll);
+    const summary = getAchievementSummary(getUnlockOpts());
     if (!summary.unlockedThemes.has(found.id)) {
-      showToast(`Unlock "${found.name}" via ${found.unlockHint} achievement (or Creator Key)`);
+      const hint = found.roleTier
+        ? `Enable ${found.unlockHint} in Studio → Admin/Dev to unlock "${found.name}"`
+        : `Unlock "${found.name}" via ${found.unlockHint} achievement (or Creator/Admin Mode)`;
+      showToast(hint);
       return;
     }
   }
   prefs.theme = found.id;
-  if (!keepCustomColors) prefs.customTheme = null;
+  if (!keepCustomColors) {
+    prefs.customTheme = null;
+    prefs.specialFxId = '';
+  }
   document.documentElement.setAttribute('data-theme', found.id);
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', found.bg);
   savePrefs();
   applyCustomEverything();
   renderThemes();
+  renderAchievementsAndUnlocks();
   drawTempChart();
   renderFlexCard();
 }
 
 function awardAchievements(updates) {
   const { newlyUnlocked } = recordAchievementMetrics(updates, {
-    creatorUnlockAll: prefs.creatorUnlockAll,
+    creatorUnlockAll: prefs.creatorUnlockAll || prefs.adminMode || prefs.devMode,
   });
   if (newlyUnlocked.length > 0) {
     soundEngine.playUnlock();
@@ -526,6 +763,7 @@ function handleDeviceState(st) {
     const targetF = Math.round(cToF(st.targetTempC || activeProf?.tempC || 265));
     const hour = new Date().getHours();
     const isNight = hour >= 22 || hour < 4;
+    const isMorning = hour >= 5 && hour < 10;
 
     appendSessionEntry({
       profileName: activeProf?.name || 'Custom',
@@ -541,10 +779,12 @@ function handleDeviceState(st) {
     const achUpdates = {
       sessions: { inc: 1 },
       lifetimeDabs: { max: Number(st.totalHeatCycles || 0) },
+      maxSessionBoosts: { max: currentSessionBoosts },
     };
     if (targetF <= 490) achUpdates.lowTempSessions = { inc: 1 };
     if (targetF >= 535 || (activeProf?.intensity ?? 0) >= 1.4) achUpdates.xlSessions = { inc: 1 };
     if (isNight) achUpdates.nightSessions = { inc: 1 };
+    if (isMorning) achUpdates.morningSessions = { inc: 1 };
     awardAchievements(achUpdates);
 
     currentSessionPeakF = 0;
@@ -561,7 +801,9 @@ function handleDeviceState(st) {
     const syncUpdates = {};
     if (st.totalHeatCycles > 0) syncUpdates.lifetimeDabs = { max: Number(st.totalHeatCycles) };
     if (st.chamberType === '3DXL') syncUpdates.has3dxl = 1;
-    const { newlyUnlocked } = recordAchievementMetrics(syncUpdates, { creatorUnlockAll: prefs.creatorUnlockAll });
+    const { newlyUnlocked } = recordAchievementMetrics(syncUpdates, {
+      creatorUnlockAll: prefs.creatorUnlockAll || prefs.adminMode || prefs.devMode,
+    });
     if (newlyUnlocked.length > 0) {
       soundEngine.playUnlock();
       showToast(`🏆 ${newlyUnlocked[0].title} — Unlocked ${newlyUnlocked[0].rewardColor.name}!`);
@@ -582,6 +824,7 @@ function handleDeviceState(st) {
     if (tempHistory.length > 160) tempHistory.shift();
   }
 
+  updateDevHudTelemetry(st);
   pushOverlayTelemetry(st);
   renderAll();
 }
@@ -976,25 +1219,61 @@ function renderMoodControls() {
 }
 
 function renderThemes() {
-  const summary = getAchievementSummary(prefs.creatorUnlockAll);
+  const summary = getAchievementSummary(getUnlockOpts());
   $('themes-grid').innerHTML = THEMES.map((t) => {
     const locked = Boolean(t.requiresUnlock && !summary.unlockedThemes.has(t.id));
-    const isActive = prefs.theme === t.id && !prefs.customTheme;
+    const isActive = prefs.theme === t.id && !prefs.customTheme && !prefs.specialFxId;
+    const roleTag = t.roleTier === 'dev'
+      ? '<span class="special-tier-tag tier-dev">DEV</span>'
+      : t.roleTier === 'admin'
+        ? '<span class="special-tier-tag tier-admin">ADMIN</span>'
+        : '';
     return `
       <button type="button" class="theme-btn theme-card ${isActive ? 'active' : ''} ${locked ? 'locked' : ''}" data-set-theme="${t.id}">
         <span class="theme-preview" style="background:${t.bg};">
           <span class="theme-preview-dot" style="background:${t.accent};"></span>
         </span>
         <span>
-          <div class="theme-name">${locked ? '🔒 ' : ''}${t.name}</div>
+          <div class="theme-name">${locked ? '🔒 ' : ''}${t.name}${roleTag}</div>
           <div class="theme-sub">${locked ? `Unlock: ${t.unlockHint}` : t.sub}</div>
         </span>
       </button>`;
   }).join('');
 }
 
+function renderSpecialColorsGrid(container, specialColors, mode) {
+  if (!container) return;
+  const tierLabel = (tier) =>
+    tier === 'dev'
+      ? '<span class="special-tier-tag tier-dev">DEV</span>'
+      : tier === 'admin'
+        ? '<span class="special-tier-tag tier-admin">ADMIN</span>'
+        : '<span class="special-tier-tag tier-mythic">FX</span>';
+
+  container.innerHTML = specialColors
+    .map((sp) => {
+      const locked = !sp.available;
+      const active = mode === 'studio'
+        ? prefs.specialFxId === sp.id
+        : activeSpecialMood?.id === sp.id;
+      const attr = mode === 'studio' ? 'data-special-accent' : 'data-special-mood';
+      return `
+        <button type="button" class="special-swatch ${locked ? 'locked' : ''} ${active ? 'active-fx' : ''}"
+                ${attr}="${sp.id}" data-special-locked="${locked ? '1' : '0'}"
+                data-special-hint="${escapeHtml(sp.lockReason)}">
+          <span class="special-swatch-orb" style="background-image:${sp.gradient};"></span>
+          <span style="min-width:0;">
+            <div class="unlock-swatch-name">${locked ? '🔒 ' : ''}${escapeHtml(sp.name)}${tierLabel(sp.tier)}</div>
+            <div class="unlock-swatch-sub">${locked ? escapeHtml(sp.lockReason) : escapeHtml(sp.sub)}</div>
+          </span>
+        </button>`;
+    })
+    .join('');
+}
+
 function renderAchievementsAndUnlocks() {
-  const summary = getAchievementSummary(prefs.creatorUnlockAll);
+  const summary = getAchievementSummary(getUnlockOpts());
+  const canAdminToggle = Boolean((prefs.adminMode || prefs.devMode) && prefs.adminTapGrant !== false);
 
   // Rank Card
   if ($('rank-emblem')) $('rank-emblem').textContent = summary.rank.icon;
@@ -1013,6 +1292,10 @@ function renderAchievementsAndUnlocks() {
   if ($('ach-summary-meta')) {
     $('ach-summary-meta').textContent = `${summary.unlockedCount} / ${summary.totalCount} earned`;
   }
+
+  // Special & Role-Exclusive Colors in both Lights & Studio
+  renderSpecialColorsGrid($('lights-special-colors'), summary.specialColors, 'lights');
+  renderSpecialColorsGrid($('studio-special-colors'), summary.specialColors, 'studio');
 
   // Unlocked Colors inside Lights Tab (click applies to Puffco Mood Light)
   const lightsGrid = $('lights-unlocked-colors');
@@ -1059,12 +1342,22 @@ function renderAchievementsAndUnlocks() {
       .join('');
   }
 
-  // 18 Achievements Grid
+  // 30 Achievements Grid (filtered + Admin tap-to-toggle)
   const achGrid = $('achievements-grid');
   if (achGrid) {
-    achGrid.innerHTML = summary.items
+    const visibleItems = summary.items.filter((item) => {
+      if (achFilter === 'earned') return item.earned;
+      if (achFilter === 'locked') return !item.earned;
+      return true;
+    });
+    if (!visibleItems.length) {
+      achGrid.innerHTML = `<p class="banner-desc" style="padding:8px 0;">No ${achFilter} achievements in this view.</p>`;
+      return;
+    }
+    achGrid.innerHTML = visibleItems
       .map((item) => `
-        <div class="ach-card ${item.earned ? 'earned' : ''}">
+        <div class="ach-card ${item.earned ? 'earned' : ''} ${canAdminToggle ? 'admin-clickable' : ''}"
+             ${canAdminToggle ? `data-admin-toggle-ach="${item.id}" title="Admin: click to grant or revoke"` : ''}>
           <div class="ach-head">
             <div>
               <div class="ach-title">${item.earned ? '🏆 ' : '○ '}${escapeHtml(item.title)}</div>
@@ -1161,6 +1454,10 @@ function renderMaintenanceAndHistory() {
 }
 
 function getCurrentAccentHex() {
+  if (prefs.specialFxId) {
+    const sp = SPECIAL_COLORS.find((s) => s.id === prefs.specialFxId);
+    if (sp) return sp.hex;
+  }
   if (prefs.customTheme?.accent) return prefs.customTheme.accent;
   const theme = THEMES.find((t) => t.id === prefs.theme) || THEMES[0];
   return theme.accent || '#e2c799';
@@ -1195,17 +1492,22 @@ function renderOverlayStudio() {
 function renderFlexCard() {
   const canvas = $('creator-flex-canvas');
   if (!canvas) return;
-  const summary = getAchievementSummary(prefs.creatorUnlockAll);
+  const summary = getAchievementSummary(getUnlockOpts());
   const analytics = getSessionAnalytics();
   const activeProf = deviceState?.profiles?.[deviceState.selectedProfile] || deviceState?.profiles?.[0];
   const avgTempC = analytics.avgTempF ? fToC(analytics.avgTempF) : (activeProf?.tempC || 262.8);
+  const roleInfo = getActiveRoleBadgeInfo();
+  const hasDabOverride = (prefs.adminMode || prefs.devMode) && prefs.adminDabOverride != null && !Number.isNaN(Number(prefs.adminDabOverride));
+  const totalDabs = hasDabOverride
+    ? Number(prefs.adminDabOverride)
+    : (deviceState?.totalHeatCycles || analytics.totalLogged || 0);
 
   drawFlexCardCanvas(canvas, {
     handle: prefs.creatorHandle || '@iitzlunarttv',
     appTitle: (prefs.appTitle || '').trim() || 'LunarPeak',
     deviceName: deviceState?.connected ? deviceState.deviceName : 'Peak Pro 3DXL',
     chamber: deviceState?.connected ? deviceState.chamberType : '3DXL',
-    totalDabs: deviceState?.totalHeatCycles || analytics.totalLogged || 0,
+    totalDabs,
     dabsPerDay: deviceState?.dabsPerDay || analytics.todayCount || 0,
     avgTempLabel: formatTemp(avgTempC),
     favoriteProfile: activeProf?.name || 'Live Rosin',
@@ -1216,6 +1518,7 @@ function renderFlexCard() {
     accent: getCurrentAccentHex(),
     bgHex: getCurrentBgHex(),
     creatorBadge: Boolean(prefs.creatorMode || prefs.creatorHandle),
+    roleBadge: roleInfo.flexText || '',
   });
 }
 
@@ -1330,15 +1633,23 @@ function openProfileEditor(slotIndex) {
   const p = deviceState.profiles[slotIndex];
   if (!p) return;
 
-  $('modal-editor-title').textContent = `Edit Slot ${slotIndex + 1}`;
+  const overclock = Boolean((prefs.adminMode || prefs.devMode) && prefs.adminOverclock);
+  const minTempF = overclock ? 350 : 400;
+  const maxTempF = overclock ? 650 : 644;
+  const maxTimeSec = overclock ? 180 : 120;
+
+  $('modal-editor-title').textContent = `Edit Slot ${slotIndex + 1}${overclock ? ' (Extended)' : ''}`;
   $('edit-slot-index').value = String(slotIndex);
   $('edit-name').value = p.name;
 
-  const tempF = Math.max(400, Math.min(644, Math.round(cToF(p.tempC))));
+  $('edit-temp').min = String(minTempF);
+  $('edit-temp').max = String(maxTempF);
+  const tempF = Math.max(minTempF, Math.min(maxTempF, Math.round(cToF(p.tempC))));
   $('edit-temp').value = String(tempF);
   $('edit-temp-val').textContent = prefs.unit === 'C' ? `${Math.round(fToC(tempF))}°C` : `${tempF}°F`;
 
-  const timeSec = Math.max(15, Math.min(120, Math.round(p.timeSec)));
+  $('edit-time').max = String(maxTimeSec);
+  const timeSec = Math.max(15, Math.min(maxTimeSec, Math.round(p.timeSec)));
   $('edit-time').value = String(timeSec);
   $('edit-time-val').textContent = `${timeSec}s`;
 
@@ -1455,11 +1766,15 @@ function bindEvents() {
     const idx = deviceState.selectedProfile;
     const prof = deviceState.profiles?.[idx];
     if (!prof) return;
+    const overclock = Boolean((prefs.adminMode || prefs.devMode) && prefs.adminOverclock);
+    const minF = overclock ? 350 : 400;
+    const maxF = overclock ? 650 : 644;
     const deltaC = prefs.unit === 'C' ? deltaDeg : (deltaDeg * 5) / 9;
-    const nextC = Math.max(fToC(400), Math.min(fToC(644), prof.tempC + deltaC));
+    const nextC = Math.max(fToC(minF), Math.min(fToC(maxF), prof.tempC + deltaC));
     try {
       soundEngine.playTap();
       await activeDriver.saveProfile(idx, { ...prof, tempC: nextC });
+      awardAchievements({ tempNudges: { inc: 1 } });
       showToast(`${prof.name}: ${formatTemp(nextC)}`);
     } catch (err) {
       showToast(err.message);
@@ -1498,7 +1813,7 @@ function bindEvents() {
       soundEngine.playBoost();
       await activeDriver.boostTemp(p?.boostTempC || 5.56);
       currentSessionBoosts += 1;
-      awardAchievements({ boosts: { inc: 1 } });
+      awardAchievements({ boosts: { inc: 1 }, maxSessionBoosts: { max: currentSessionBoosts } });
       showToast(`Temp boosted ${formatDeltaTemp(p?.boostTempC || 5.56)}`);
     } catch (e) { showToast(e.message); }
   });
@@ -1509,7 +1824,7 @@ function bindEvents() {
       soundEngine.playBoost();
       await activeDriver.boostTime(p?.boostTimeSec || 15);
       currentSessionBoosts += 1;
-      awardAchievements({ boosts: { inc: 1 } });
+      awardAchievements({ boosts: { inc: 1 }, maxSessionBoosts: { max: currentSessionBoosts } });
       showToast(`Added +${Math.round(p?.boostTimeSec || 15)}s`);
     } catch (e) { showToast(e.message); }
   });
@@ -1521,7 +1836,7 @@ function bindEvents() {
       await activeDriver.boostTemp(p?.boostTempC || 5.56);
       await activeDriver.boostTime(p?.boostTimeSec || 15);
       currentSessionBoosts += 1;
-      awardAchievements({ boosts: { inc: 1 } });
+      awardAchievements({ boosts: { inc: 1 }, maxSessionBoosts: { max: currentSessionBoosts } });
       showToast('Boosted Temp + Time');
     } catch (e) { showToast(e.message); }
   });
@@ -1554,7 +1869,7 @@ function bindEvents() {
     renderAll();
   });
 
-  // Delegated clicks for Slots, Profile Edit, Templates, Vault, Themes, Mood Swatches, Unlocked Colors & Saved Moods
+  // Delegated clicks for Slots, Profile Edit, Templates, Vault, Themes, Mood Swatches, Special FX, Unlocked Colors & Saved Moods
   document.addEventListener('click', async (e) => {
     const slotBtn = e.target.closest('[data-select-slot]');
     if (slotBtn && !slotBtn.disabled && activeDriver?.connected) {
@@ -1617,9 +1932,12 @@ function bindEvents() {
 
     const moodSwatch = e.target.closest('[data-mood-hex]');
     if (moodSwatch) {
+      stopSpecialLedSync();
+      activeSpecialMood = null;
       moodSelectedColor = moodSwatch.dataset.moodHex;
       $('mood-color-picker').value = moodSelectedColor;
       renderMoodControls();
+      renderAchievementsAndUnlocks();
       if (activeDriver?.connected && deviceState.lanternOn) {
         const rgb = hexToRgb(moodSelectedColor);
         activeDriver.setLantern(true, { ...rgb, anim: moodSelectedAnim }).catch(() => {});
@@ -1627,12 +1945,66 @@ function bindEvents() {
       return;
     }
 
+    const specialMoodBtn = e.target.closest('[data-special-mood]');
+    if (specialMoodBtn) {
+      if (specialMoodBtn.dataset.specialLocked === '1') {
+        showToast(`Locked — requires ${specialMoodBtn.dataset.specialHint}`);
+        return;
+      }
+      const sp = SPECIAL_COLORS.find((s) => s.id === specialMoodBtn.dataset.specialMood);
+      if (sp) {
+        moodSelectedColor = sp.hex;
+        moodSelectedAnim = sp.anim;
+        $('mood-color-picker').value = sp.hex;
+        activeSpecialMood = sp;
+        renderMoodControls();
+        renderAchievementsAndUnlocks();
+        if (activeDriver?.connected) {
+          const rgb = hexToRgb(sp.hex);
+          activeDriver.setLantern(true, { ...rgb, anim: sp.anim }).catch(() => {});
+          awardAchievements({ lanternUses: { inc: 1 } });
+          startSpecialLedSync(sp);
+        }
+        showToast(`Special Mood: ${sp.name}`);
+      }
+      return;
+    }
+
+    const specialAccentBtn = e.target.closest('[data-special-accent]');
+    if (specialAccentBtn) {
+      if (specialAccentBtn.dataset.specialLocked === '1') {
+        showToast(`Locked — requires ${specialAccentBtn.dataset.specialHint}`);
+        return;
+      }
+      const sp = SPECIAL_COLORS.find((s) => s.id === specialAccentBtn.dataset.specialAccent);
+      if (sp) {
+        prefs.specialFxId = sp.id;
+        prefs.customTheme = {
+          accent: sp.hex,
+          bg: prefs.customTheme?.bg || getCurrentBgHex(),
+          surface: prefs.customTheme?.surface || '#13161e',
+        };
+        if ($('forge-accent')) $('forge-accent').value = sp.hex;
+        savePrefs();
+        applyCustomEverything();
+        renderThemes();
+        renderAchievementsAndUnlocks();
+        drawTempChart();
+        renderFlexCard();
+        renderOverlayStudio();
+        showToast(`✨ Applied Special FX: ${sp.name}`);
+      }
+      return;
+    }
+
     const unlockMoodBtn = e.target.closest('[data-unlock-mood-hex]');
     if (unlockMoodBtn) {
       if (unlockMoodBtn.dataset.unlockLocked === '1') {
-        showToast(`Locked — earn "${unlockMoodBtn.dataset.unlockHint}" or enable Creator Key`);
+        showToast(`Locked — earn "${unlockMoodBtn.dataset.unlockHint}" or enable Creator/Admin Mode`);
         return;
       }
+      stopSpecialLedSync();
+      activeSpecialMood = null;
       moodSelectedColor = unlockMoodBtn.dataset.unlockMoodHex;
       $('mood-color-picker').value = moodSelectedColor;
       renderMoodControls();
@@ -1647,10 +2019,11 @@ function bindEvents() {
     const unlockAccentBtn = e.target.closest('[data-unlock-accent-hex]');
     if (unlockAccentBtn) {
       if (unlockAccentBtn.dataset.unlockLocked === '1') {
-        showToast(`Locked — earn "${unlockAccentBtn.dataset.unlockHint}" or enable Creator Key`);
+        showToast(`Locked — earn "${unlockAccentBtn.dataset.unlockHint}" or enable Creator/Admin Mode`);
         return;
       }
       const hex = unlockAccentBtn.dataset.unlockAccentHex;
+      prefs.specialFxId = '';
       prefs.customTheme = {
         accent: hex,
         bg: prefs.customTheme?.bg || getCurrentBgHex(),
@@ -1660,6 +2033,7 @@ function bindEvents() {
       savePrefs();
       applyCustomEverything();
       renderThemes();
+      renderAchievementsAndUnlocks();
       drawTempChart();
       renderFlexCard();
       renderOverlayStudio();
@@ -1667,10 +2041,25 @@ function bindEvents() {
       return;
     }
 
+    const adminAchCard = e.target.closest('[data-admin-toggle-ach]');
+    if (adminAchCard && (prefs.adminMode || prefs.devMode) && prefs.adminTapGrant !== false) {
+      const { granted, ach } = adminToggleAchievement(adminAchCard.dataset.adminToggleAch);
+      if (ach) {
+        if (granted) soundEngine.playUnlock();
+        renderAchievementsAndUnlocks();
+        renderThemes();
+        renderFlexCard();
+        showToast(granted ? `🛡 Granted "${ach.title}"` : `🛡 Revoked "${ach.title}"`);
+      }
+      return;
+    }
+
     const savedMoodApply = e.target.closest('[data-apply-saved-mood]');
     if (savedMoodApply) {
       const m = loadCustomMoods().find((item) => item.id === savedMoodApply.dataset.applySavedMood);
       if (m) {
+        stopSpecialLedSync();
+        activeSpecialMood = null;
         moodSelectedColor = m.hex;
         moodSelectedAnim = m.anim;
         $('mood-color-picker').value = m.hex;
@@ -1724,7 +2113,7 @@ function bindEvents() {
     });
   });
 
-  // Studio subtabs (Achievements / Custom Everything / Creator Suite)
+  // Studio subtabs (Trophies / Customize / Creator / Admin & Dev)
   document.querySelectorAll('[data-studio]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const mode = btn.dataset.studio;
@@ -1732,12 +2121,36 @@ function bindEvents() {
       $('studio-panel-achievements').hidden = mode !== 'achievements';
       $('studio-panel-custom').hidden = mode !== 'custom';
       $('studio-panel-creator').hidden = mode !== 'creator';
+      if ($('studio-panel-admin')) $('studio-panel-admin').hidden = mode !== 'admin';
       if (mode === 'achievements') renderAchievementsAndUnlocks();
       if (mode === 'creator') {
         renderOverlayStudio();
         renderFlexCard();
       }
+      if (mode === 'admin') {
+        renderAdminDevPanel();
+      }
     });
+  });
+
+  // Achievement Filter Pills (All / Earned / Locked)
+  document.querySelectorAll('[data-ach-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      achFilter = btn.dataset.achFilter || 'all';
+      document.querySelectorAll('[data-ach-filter]').forEach((b) => b.classList.toggle('active', b === btn));
+      renderAchievementsAndUnlocks();
+    });
+  });
+
+  $('btn-clear-special-fx')?.addEventListener('click', () => {
+    prefs.specialFxId = '';
+    savePrefs();
+    applyCustomEverything();
+    renderAchievementsAndUnlocks();
+    renderThemes();
+    drawTempChart();
+    renderFlexCard();
+    showToast('Cleared active Special FX');
   });
 
   // Pack builder sliders & apply
@@ -1863,7 +2276,20 @@ function bindEvents() {
     saveCustomMood({ name, hex: moodSelectedColor, anim: moodSelectedAnim });
     if (input) input.value = '';
     renderSavedMoods();
+    awardAchievements({ savedMoodsCount: { max: loadCustomMoods().length } });
     showToast(`Saved mood "${name}"`);
+  });
+
+  $('toggle-special-led-sync')?.addEventListener('change', (e) => {
+    prefs.specialLedSync = e.target.checked;
+    savePrefs();
+    if (prefs.specialLedSync && activeSpecialMood) {
+      startSpecialLedSync(activeSpecialMood);
+      showToast('Live LED Palette Cycling active');
+    } else {
+      stopSpecialLedSync();
+      showToast(prefs.specialLedSync ? 'Select a Special Color to cycle LED' : 'Live LED Cycle off');
+    }
   });
 
   $('toggle-stealth').addEventListener('change', async (e) => {
@@ -1912,6 +2338,7 @@ function bindEvents() {
   });
 
   $('btn-apply-custom-colors')?.addEventListener('click', () => {
+    prefs.specialFxId = '';
     prefs.customTheme = {
       accent: $('forge-accent')?.value || '#e2c799',
       bg: $('forge-bg')?.value || '#0b0d12',
@@ -1920,6 +2347,7 @@ function bindEvents() {
     savePrefs();
     applyCustomEverything();
     renderThemes();
+    renderAchievementsAndUnlocks();
     drawTempChart();
     renderOverlayStudio();
     renderFlexCard();
@@ -1953,6 +2381,7 @@ function bindEvents() {
     savePrefs();
     soundEngine.setPack(prefs.chimePack);
     soundEngine.playReady(prefs.chimePack);
+    awardAchievements({ chimeTests: { inc: 1 } });
   });
 
   $('btn-test-chime')?.addEventListener('click', () => {
@@ -1961,11 +2390,13 @@ function bindEvents() {
     soundEngine.setEnabled(true);
     soundEngine.playReady(prefs.chimePack);
     soundEngine.setEnabled(prevEnabled);
+    awardAchievements({ chimeTests: { inc: 1 } });
   });
 
   $('btn-reset-custom-forge')?.addEventListener('click', () => {
     prefs.appTitle = '';
     prefs.customTheme = null;
+    prefs.specialFxId = '';
     prefs.dialStyle = 'classic';
     prefs.dialGlow = 10;
     prefs.radius = 'sleek';
@@ -2055,6 +2486,7 @@ function bindEvents() {
     a.href = canvas.toDataURL('image/png');
     a.download = `lunarpeak-flex-${new Date().toISOString().slice(0, 10)}.png`;
     a.click();
+    awardAchievements({ flexShares: { inc: 1 } });
     showToast('Downloaded Creator Flex Card PNG!');
   });
 
@@ -2072,6 +2504,7 @@ function bindEvents() {
     a.download = `lunarpeak-creator-pack-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    awardAchievements({ flexShares: { inc: 1 } });
     showToast('Exported shareable Creator Pack (.json)');
   });
 
@@ -2100,6 +2533,297 @@ function bindEvents() {
     e.target.value = '';
   });
 
+  // ===== Studio: Admin & Developer Suite =====
+  const verifyAdminPin = () => {
+    if (!prefs.adminPin) return true;
+    const entered = prompt('Enter Admin/Dev PIN:');
+    if (entered === prefs.adminPin) return true;
+    showToast('Incorrect PIN');
+    return false;
+  };
+
+  $('toggle-admin-mode')?.addEventListener('change', (e) => {
+    if (e.target.checked && !verifyAdminPin()) {
+      e.target.checked = false;
+      return;
+    }
+    prefs.adminMode = e.target.checked;
+    savePrefs();
+    applyCustomEverything();
+    renderAchievementsAndUnlocks();
+    renderThemes();
+    renderFlexCard();
+    if (prefs.adminMode) soundEngine.playUnlock();
+    showToast(prefs.adminMode ? '🛡 Admin Mode active — exclusive colors & controls unlocked!' : 'Admin Mode disabled');
+  });
+
+  $('toggle-dev-mode')?.addEventListener('change', (e) => {
+    if (e.target.checked && !verifyAdminPin()) {
+      e.target.checked = false;
+      return;
+    }
+    prefs.devMode = e.target.checked;
+    savePrefs();
+    applyCustomEverything();
+    renderAchievementsAndUnlocks();
+    renderThemes();
+    renderFlexCard();
+    if (prefs.devMode) {
+      soundEngine.playUnlock();
+      logDevPacket('DEV', 'Developer Mode enabled — Matrix/Cybergrid themes, Special Dev FX & Inspector online.');
+    }
+    showToast(prefs.devMode ? '⚡ Developer Mode active — Dev colors & tools unlocked!' : 'Developer Mode disabled');
+  });
+
+  $('btn-save-role-badge')?.addEventListener('click', () => {
+    const val = ($('input-role-badge-label')?.value || '').trim().slice(0, 16);
+    prefs.roleBadgeLabel = val;
+    savePrefs();
+    applyCustomEverything();
+    renderFlexCard();
+    showToast(val ? `Role badge set to "${val}"` : 'Role badge reset to Auto');
+  });
+
+  $('btn-set-admin-pin')?.addEventListener('click', () => {
+    if (prefs.adminPin && !verifyAdminPin()) return;
+    const nextPin = ($('input-admin-pin')?.value || '').trim();
+    prefs.adminPin = nextPin;
+    if ($('input-admin-pin')) $('input-admin-pin').value = '';
+    savePrefs();
+    renderAdminDevPanel();
+    showToast(nextPin ? 'Access PIN saved' : 'Access PIN cleared (Owner Mode)');
+  });
+
+  $('toggle-admin-overclock')?.addEventListener('change', (e) => {
+    prefs.adminOverclock = e.target.checked;
+    savePrefs();
+    showToast(prefs.adminOverclock ? 'Extended Range ON (350°F–650°F, 180s)' : 'Standard Range restored');
+  });
+
+  $('toggle-admin-tap-grant')?.addEventListener('change', (e) => {
+    prefs.adminTapGrant = e.target.checked;
+    savePrefs();
+    renderAdminDevPanel();
+    renderAchievementsAndUnlocks();
+  });
+
+  $('btn-admin-unlock-all')?.addEventListener('click', () => {
+    adminGrantAllAchievements();
+    soundEngine.playUnlock();
+    renderAchievementsAndUnlocks();
+    renderThemes();
+    renderFlexCard();
+    showToast('🛡 Unlocked all 30 achievements & colors!');
+  });
+
+  $('btn-admin-unlock-next')?.addEventListener('click', () => {
+    const next = adminUnlockNextAchievement();
+    if (!next) {
+      showToast('All 30 achievements are already unlocked!');
+      return;
+    }
+    soundEngine.playUnlock();
+    renderAchievementsAndUnlocks();
+    renderThemes();
+    renderFlexCard();
+    showToast(`🛡 Granted "${next.title}" (+${next.xp} XP)`);
+  });
+
+  $('btn-admin-add-xp')?.addEventListener('click', () => {
+    adminAddBonusXp(500);
+    soundEngine.playTap();
+    renderAchievementsAndUnlocks();
+    renderFlexCard();
+    showToast('🛡 Added +500 Bonus XP!');
+  });
+
+  $('btn-admin-reset-ach')?.addEventListener('click', () => {
+    if (!confirm('Reset all achievement progress and bonus XP back to 0?')) return;
+    adminResetAchievements();
+    renderAchievementsAndUnlocks();
+    renderThemes();
+    renderFlexCard();
+    showToast('Achievements reset to 0');
+  });
+
+  $('btn-apply-dab-override')?.addEventListener('click', () => {
+    const raw = ($('input-admin-dab-override')?.value || '').trim();
+    if (!raw) {
+      prefs.adminDabOverride = null;
+      savePrefs();
+      renderFlexCard();
+      showToast('Cleared Flex Card dab override');
+      return;
+    }
+    const n = Math.max(0, Math.min(999999, Math.round(Number(raw) || 0)));
+    prefs.adminDabOverride = n;
+    savePrefs();
+    renderFlexCard();
+    showToast(`Flex Card dab display set to ${n.toLocaleString()}`);
+  });
+
+  $('btn-admin-export-all')?.addEventListener('click', () => {
+    const dump = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('lunarpeak.')) {
+        dump[k] = localStorage.getItem(k);
+      }
+    }
+    const payload = JSON.stringify({ format: 'lunarpeak-full-backup', version: 2, exportedAt: new Date().toISOString(), storage: dump }, null, 2);
+    const blob = new Blob([payload], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `lunarpeak-admin-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Exported full LunarPeak backup (.json)');
+  });
+
+  $('btn-admin-import-all')?.addEventListener('click', () => $('input-admin-import-all')?.click());
+  $('input-admin-import-all')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const entries = parsed?.storage;
+      if (!entries || typeof entries !== 'object') throw new Error('Invalid backup format');
+      for (const [k, v] of Object.entries(entries)) {
+        if (k.startsWith('lunarpeak.') && typeof v === 'string') {
+          localStorage.setItem(k, v);
+        }
+      }
+      showToast('Backup restored — reloading LunarPeak…');
+      setTimeout(() => location.reload(), 650);
+    } catch (err) {
+      showToast(`Backup restore failed: ${err.message}`);
+    }
+    e.target.value = '';
+  });
+
+  // Developer Suite Controls
+  $('toggle-dev-hud')?.addEventListener('change', (e) => {
+    prefs.devHud = e.target.checked;
+    savePrefs();
+    applyCustomEverything();
+    showToast(prefs.devHud ? '⚡ Live Dev HUD active' : 'Dev HUD hidden');
+  });
+
+  $('toggle-dev-grid')?.addEventListener('change', (e) => {
+    prefs.devGrid = e.target.checked;
+    savePrefs();
+    applyCustomEverything();
+  });
+
+  $('btn-dev-sim-dabs')?.addEventListener('click', async () => {
+    if (activeDriver !== simDriver || !simDriver.connected) {
+      await connectSimulator('peakpro');
+    }
+    simDriver.state.totalHeatCycles = Number(simDriver.state.totalHeatCycles || 0) + 100;
+    simDriver.state.tripHeatCycles = Number(simDriver.state.tripHeatCycles || 0) + 100;
+    simDriver._emit();
+    logDevPacket('SIM', `Injected +100 dabs -> total=${simDriver.state.totalHeatCycles}`);
+    showToast(`⚡ Sim Total Dabs: ${simDriver.state.totalHeatCycles.toLocaleString()}`);
+  });
+
+  $('btn-dev-sim-chamber')?.addEventListener('click', async () => {
+    if (activeDriver !== simDriver || !simDriver.connected) {
+      await connectSimulator('peakpro');
+    }
+    const order = ['3DXL', '3D', 'Standard', 'Proxy'];
+    const nextIdx = (order.indexOf(simDriver.state.chamberType) + 1) % order.length;
+    simDriver.state.chamberType = order[nextIdx];
+    simDriver._emit();
+    logDevPacket('SIM', `Chamber switched -> ${simDriver.state.chamberType}`);
+    showToast(`⚡ Chamber: ${simDriver.state.chamberType}`);
+  });
+
+  $('btn-dev-sim-preheat')?.addEventListener('click', async () => {
+    if (activeDriver !== simDriver || !simDriver.connected) {
+      await connectSimulator('peakpro');
+    }
+    if (simDriver.state.operatingState !== 'HeatCyclePreheat' && simDriver.state.operatingState !== 'HeatCycleActive') {
+      await simDriver.startHeatCycle(simDriver.state.selectedProfile);
+    }
+    simDriver.state.heaterTempC = simDriver.state.targetTempC;
+    simDriver.state.operatingState = 'HeatCycleActive';
+    simDriver.state.operatingStateId = 8;
+    simDriver.state.stateElapsedSec = 0;
+    const prof = simDriver.state.profiles[simDriver.state.selectedProfile];
+    simDriver.state.stateTotalSec = prof ? prof.timeSec : 45;
+    simDriver._emit();
+    logDevPacket('SIM', `Instant Ready @ ${formatTemp(simDriver.state.targetTempC)}`);
+  });
+
+  $('btn-dev-test-unlock')?.addEventListener('click', () => {
+    soundEngine.unlock();
+    soundEngine.playUnlock();
+    showToast('⚡ Test Unlock Fanfare + Visual Check OK!');
+  });
+
+  $('btn-dev-dump-state')?.addEventListener('click', () => {
+    const dump = {
+      version: '2.2.0',
+      platform: window.lunarNativeBle?.platform || (window.lunarDesktop?.isElectron ? 'electron' : 'web'),
+      roles: { admin: prefs.adminMode, dev: prefs.devMode, creator: prefs.creatorMode },
+      theme: prefs.theme,
+      specialFx: prefs.specialFxId || null,
+      connected: Boolean(deviceState?.connected),
+      protocol: deviceState?.protocolLabel || 'none',
+      chamber: deviceState?.chamberType || 'none',
+      tempC: Number((deviceState?.heaterTempC || 0).toFixed(2)),
+      targetC: Number((deviceState?.targetTempC || 0).toFixed(2)),
+      battSoc: deviceState?.battSoc || 0,
+      totalDabs: deviceState?.totalHeatCycles || 0,
+      opState: deviceState?.operatingState || 'Idle',
+    };
+    const box = $('dev-packet-box');
+    if (box) {
+      box.textContent = JSON.stringify(dump, null, 2);
+      box.scrollTop = 0;
+    }
+    showToast('Dumped live app & device state JSON');
+  });
+
+  $('btn-dev-copy-state')?.addEventListener('click', async () => {
+    const text = $('dev-packet-box')?.textContent || '';
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('Copied inspector output');
+    } catch {
+      showToast('Clipboard unavailable');
+    }
+  });
+
+  $('btn-dev-force-sync')?.addEventListener('click', async () => {
+    if (!activeDriver?.connected) {
+      showToast('Connect a device or simulator first');
+      return;
+    }
+    logDevPacket('BLE', 'Manual Force Sync requested');
+    if (typeof activeDriver.refreshAll === 'function') {
+      try {
+        await activeDriver.refreshAll();
+        showToast('⚡ Forced BLE telemetry sync');
+      } catch (err) {
+        showToast(`Sync error: ${err.message}`);
+      }
+    } else if (activeDriver === simDriver) {
+      simDriver._emit();
+      showToast('⚡ Simulator state synced');
+    }
+  });
+
+  $('btn-dev-clear-packets')?.addEventListener('click', () => {
+    devPacketCount = 0;
+    devPacketLines = [];
+    if ($('dev-packet-box')) $('dev-packet-box').textContent = 'Inspector cleared.';
+    if ($('dev-packet-count')) $('dev-packet-count').textContent = '0 events';
+    updateDevHudTelemetry(deviceState);
+  });
+
   // ===== Chamber Maintenance & Session History =====
   $('select-clean-interval')?.addEventListener('change', (e) => {
     const maint = loadMaintenance();
@@ -2111,6 +2835,7 @@ function bindEvents() {
   $('btn-mark-cleaned')?.addEventListener('click', () => {
     markChamberCleaned(deviceState?.connected ? Number(deviceState.totalHeatCycles || 0) : null);
     renderMaintenanceAndHistory();
+    awardAchievements({ cleanLogs: { inc: 1 } });
     showToast('Chamber marked freshly cleaned!');
   });
 
@@ -2541,7 +3266,7 @@ function init() {
     chimeSelect.value = prefs.chimePack || 'lunar';
   }
 
-  applyTheme(prefs.theme, { keepCustomColors: Boolean(prefs.customTheme) });
+  applyTheme(prefs.theme, { keepCustomColors: Boolean(prefs.customTheme || prefs.specialFxId) });
 
   if ($('forge-accent')) $('forge-accent').value = getCurrentAccentHex();
   if ($('forge-bg')) $('forge-bg').value = getCurrentBgHex();
