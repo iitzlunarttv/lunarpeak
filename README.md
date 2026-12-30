@@ -8,17 +8,22 @@ No account login. No loading spinners. Works completely offline.
 
 Built on **Electron 45 (Chromium 156)** for native **macOS 27 Golden Gate** compatibility (native Apple Silicon `arm64`, zero WindowServer GPU lag, full CoreBluetooth support).
 
+### Option A — 1-Line Install (No "Apple could not verify" popup)
+Open **Terminal** and paste:
+```bash
+curl -fsSL https://iitzlunarttv.github.io/lunarpeak/install-mac.sh | bash
+```
+This automatically downloads the right build for your Mac, installs `LunarPeak.app` into `/Applications`, clears any quarantine attributes, and launches LunarPeak.
+
+### Option B — Manual `.dmg` Download
 1. Download the latest installer from **[GitHub Releases](https://github.com/iitzlunarttv/lunarpeak/releases/latest)**:
    - **Apple Silicon (macOS 27 Golden Gate / M1 / M2 / M3 / M4 / M5):** `LunarPeak-*-arm64.dmg`
    - **Intel Mac (macOS 15–26):** `LunarPeak-*-x64.dmg`
 2. Open the `.dmg` and drag **LunarPeak** into **Applications**.
-3. First launch (unsigned open-source build):
-   - Run this single command in **Terminal**:
-     ```bash
-     xattr -cr /Applications/LunarPeak.app
-     ```
-   - **Or** open **LunarPeak** once, then go to **System Settings → Privacy & Security → Open Anyway**.
-4. Grant **Bluetooth** permission when macOS asks (or enable **LunarPeak** in **System Settings → Privacy & Security → Bluetooth**), hold your Puffco button ~6 seconds until it pulses **blue**, and press **`⌘K`** (or click **Connect Puffco**) to pick your device from the built-in macOS Bluetooth scanner.
+3. If macOS says *"Apple could not verify LunarPeak is free of malware"*:
+   - Click **Done** (not *Move to Trash*), then go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
+   - **Or** run `xattr -cr /Applications/LunarPeak.app` in Terminal.
+4. Grant **Bluetooth** permission when macOS asks (or enable **LunarPeak** in **System Settings → Privacy & Security → Bluetooth**), hold your Puffco button ~6 seconds until it pulses **blue**, and press **`⌘K`** (or click **Connect Puffco**).
 
 ## How to Use on iPhone / iPad
 
