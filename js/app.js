@@ -158,8 +158,16 @@ function closeModal(id) {
 
 // ---------- Connection Handlers ----------
 
-async function connectReal({ scanAll = false } = {}) {
+async function connectReal({ scanAll = null } = {}) {
   soundEngine.unlock();
+  if (!PuffcoBleDriver.isSupported()) {
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(location.href).catch(() => {});
+    }
+    showToast('Open this link in Path Browser or Bluefy (URL copied)');
+    openModal('modal-connect');
+    return;
+  }
   if (activeDriver === simDriver && simDriver.connected) {
     await simDriver.disconnect();
   }
@@ -801,8 +809,9 @@ function bindEvents() {
   $('btn-banner-connect').addEventListener('click', () => connectReal());
   $('btn-banner-demo').addEventListener('click', () => connectSimulator('peakpro'));
 
-  $('btn-modal-connect').addEventListener('click', () => connectReal({ scanAll: false }));
+  $('btn-modal-connect').addEventListener('click', () => connectReal({ scanAll: null }));
   $('btn-modal-scan-all').addEventListener('click', () => connectReal({ scanAll: true }));
+  $('btn-modal-scan-filtered').addEventListener('click', () => connectReal({ scanAll: false }));
   $('btn-modal-sim-peak').addEventListener('click', () => connectSimulator('peakpro'));
   $('btn-modal-sim-proxy').addEventListener('click', () => connectSimulator('proxy'));
   $('btn-modal-disconnect').addEventListener('click', () => disconnectCurrent());
@@ -1249,6 +1258,11 @@ function init() {
   renderPackPreview();
   bindEvents();
   renderAll();
+
+  if (!PuffcoBleDriver.isSupported()) {
+    $('banner-desc-text').innerHTML =
+      '<strong>Bluetooth unavailable in this browser.</strong> On iPhone/iPad, open <code>iitzlunarttv.github.io/lunarpeak/</code> inside <strong>Path Browser</strong> or <strong>Bluefy</strong> (Safari blocks Web Bluetooth).';
+  }
 
   appendLog({
     time: new Date(),

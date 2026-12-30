@@ -15,6 +15,8 @@ import {
   MODE_CMD,
   OP_STATE_PIKACHOID,
   OP_STATE_TOAD,
+  PUFFCO_COMPANY_ID,
+  PUFFCO_OUI_PREFIXES,
   computeHandshakeToken,
   decodeValue,
   encodeValue,
@@ -26,6 +28,12 @@ const textEnc = new TextEncoder();
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export function isIOSBrowser() {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }
 
 export class PuffcoBleDriver {
@@ -42,6 +50,7 @@ export class PuffcoBleDriver {
     this.connecting = false;
     this.autoReconnect = true;
     this._manualDisconnect = false;
+    this._preferWriteWithResponse = false;
 
     // LORAX transport state
     this._cmdChar = null;
@@ -127,15 +136,36 @@ export class PuffcoBleDriver {
     return typeof navigator !== 'undefined' && Boolean(navigator.bluetooth && navigator.bluetooth.requestDevice);
   }
 
-  async connect({ scanAll = false, reuseDevice = null } = {}) {
+  _buildFilteredOptions(optionalServices) {
+    return {
+      filters: [
+        { services: [BLE_UUID.loraxService] },
+        { services: [BLE_UUID.legacyService] },
+        { services: [BLE_UUID.pupService] },
+        { manufacturerData: [{ companyIdentifier: PUFFCO_COMPANY_ID }] },
+        { namePrefix: 'Peak' },
+        { namePrefix: 'PEAK' },
+        { namePrefix: 'Puffco' },
+        { namePrefix: 'PUFFCO' },
+        { namePrefix: 'Proxy' },
+        { namePrefix: 'PROXY' },
+        ...PUFFCO_OUI_PREFIXES.map((p) => ({ namePrefix: p })),
+      ],
+      optionalServices,
+      optionalManufacturerData: [PUFFCO_COMPANY_ID],
+    };
+  }
+
+  async connect({ scanAll = null, reuseDevice = null } = {}) {
     if (!PuffcoBleDriver.isSupported()) {
       throw new Error(
-        'Web Bluetooth is unavailable in this browser. On iPhone/iPad, open this GitHub link inside Path Browser or Bluefy.'
+        'Web Bluetooth is unavailable in this browser. On iPhone/iPad, open this link inside Path Browser or Bluefy (not Safari).'
       );
     }
     if (this.connecting) return;
     this.connecting = true;
     this._manualDisconnect = false;
+    this._preferWriteWithResponse = false;
 
     try {
       const optionalServices = [
@@ -143,40 +173,36 @@ export class PuffcoBleDriver {
         BLE_UUID.legacyService,
         BLE_UUID.pupService,
         BLE_UUID.otaService,
+        BLE_UUID.genericAccess,
+        BLE_UUID.deviceInfo,
       ];
+
+      // On iOS (Path Browser / Bluefy), WebBLE filters frequently drop custom-named or
+      // MAC-named Peaks or ignore manufacturerData filters. Default to acceptAllDevices
+      // on iOS unless the caller explicitly passed scanAll: false.
+      const useBroadScan = scanAll !== null ? scanAll : isIOSBrowser();
 
       if (reuseDevice) {
         this.device = reuseDevice;
+      } else if (useBroadScan) {
+        this._log('info', 'Scanning all nearby BLE devices (iOS-compatible mode)...');
+        this.device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices,
+        });
       } else {
-        this._log('info', scanAll ? 'Scanning all nearby BLE devices...' : 'Scanning for Puffco devices...');
-        const options = scanAll
-          ? { acceptAllDevices: true, optionalServices }
-          : {
-              filters: [
-                { services: [BLE_UUID.loraxService] },
-                { services: [BLE_UUID.legacyService] },
-                { services: [BLE_UUID.pupService] },
-                { namePrefix: 'PEAK' },
-                { namePrefix: 'PROXY' },
-                { namePrefix: 'Puffco' },
-              ],
-              optionalServices,
-            };
-
+        this._log('info', 'Scanning for Puffco devices (LORAX, Legacy, OUI & Company ID)...');
         try {
-          this.device = await navigator.bluetooth.requestDevice(options);
+          this.device = await navigator.bluetooth.requestDevice(
+            this._buildFilteredOptions(optionalServices)
+          );
         } catch (err) {
-          // Some iOS BLE browsers reject multi-filter arrays; retry with acceptAllDevices if not user-cancelled
           if (err?.name === 'NotFoundError') throw err;
-          if (!scanAll) {
-            this._log('warn', `Filtered scan failed (${err.message}); falling back to broad BLE scan...`);
-            this.device = await navigator.bluetooth.requestDevice({
-              acceptAllDevices: true,
-              optionalServices,
-            });
-          } else {
-            throw err;
-          }
+          this._log('warn', `Filtered scan unsupported (${err.message}); falling back to broad BLE scan...`);
+          this.device = await navigator.bluetooth.requestDevice({
+            acceptAllDevices: true,
+            optionalServices,
+          });
         }
       }
 
@@ -189,26 +215,22 @@ export class PuffcoBleDriver {
       // Step 1: Trigger OS bonding / encryption (critical for iOS & LORAX!)
       await this._triggerBonding();
 
-      // Step 2: Detect LORAX vs Legacy GATT
-      let loraxSvc = null;
-      try {
-        loraxSvc = await this.server.getPrimaryService(BLE_UUID.loraxService);
-      } catch {
-        loraxSvc = null;
-      }
+      // Step 2: Detect LORAX vs Legacy GATT (case-insensitive for iOS WebBLE bridges)
+      const loraxSvc = await this._findPrimaryService(BLE_UUID.loraxService);
 
       if (loraxSvc) {
         await this._initLorax(loraxSvc);
       } else {
-        let legacySvc = null;
-        try {
-          legacySvc = await this.server.getPrimaryService(BLE_UUID.legacyService);
-        } catch {
-          legacySvc = null;
-        }
+        const legacySvc = await this._findPrimaryService(BLE_UUID.legacyService);
         if (!legacySvc) {
+          let foundList = '';
+          try {
+            const all = await this.server.getPrimaryServices();
+            foundList = all.map((s) => s.uuid).join(', ');
+            this._log('warn', `Services on selected device: ${foundList || 'none'}`);
+          } catch {}
           throw new Error(
-            'Connected to BLE device, but neither Puffco LORAX nor Legacy Peak Pro services were found. Make sure you selected your Puffco device.'
+            'Selected BLE device does not expose Puffco LORAX or Legacy services. Pick your Peak (often listed as its 12-char MAC address or custom name).'
           );
         }
         await this._initLegacy(legacySvc);
@@ -235,6 +257,22 @@ export class PuffcoBleDriver {
     }
   }
 
+  async _findPrimaryService(uuid) {
+    const lower = String(uuid).toLowerCase();
+    try {
+      return await this.server.getPrimaryService(lower);
+    } catch {}
+    try {
+      return await this.server.getPrimaryService(lower.toUpperCase());
+    } catch {}
+    try {
+      const all = await this.server.getPrimaryServices();
+      const match = all.find((s) => String(s.uuid).toLowerCase() === lower);
+      if (match) return match;
+    } catch {}
+    return null;
+  }
+
   async _triggerBonding() {
     // Reading an encrypted characteristic prompts iOS / OS Bluetooth to bond & encrypt.
     // Without an encrypted link, LORAX silently ignores command frames.
@@ -245,7 +283,8 @@ export class PuffcoBleDriver {
 
     for (const [svcUuid, charUuid, label] of probes) {
       try {
-        const svc = await this.server.getPrimaryService(svcUuid);
+        const svc = await this._findPrimaryService(svcUuid);
+        if (!svc) continue;
         const ch = await svc.getCharacteristic(charUuid);
         this._log('info', `Verifying encrypted link via ${label}...`);
         const deadline = Date.now() + 12000;
@@ -394,8 +433,15 @@ export class PuffcoBleDriver {
           this._pending.set(seqId, { resolve, reject, timer, opcode });
 
           try {
-            if (typeof this._cmdChar.writeValueWithoutResponse === 'function') {
-              await this._cmdChar.writeValueWithoutResponse(frame);
+            if (!this._preferWriteWithResponse && typeof this._cmdChar.writeValueWithoutResponse === 'function') {
+              try {
+                await this._cmdChar.writeValueWithoutResponse(frame);
+              } catch (wnrErr) {
+                if (!this.server?.connected) throw wnrErr;
+                this._preferWriteWithResponse = true;
+                this._log('info', 'Switched to writeValue() for iOS BLE compatibility.');
+                await this._cmdChar.writeValue(frame);
+              }
             } else {
               await this._cmdChar.writeValue(frame);
             }
@@ -411,9 +457,19 @@ export class PuffcoBleDriver {
   }
 
   _handleLoraxReply(event) {
-    const dv = event.target.value;
-    if (!dv || dv.byteLength < 3) return;
-    const bytes = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+    const raw = event.target?.value;
+    if (!raw) return;
+    let bytes;
+    if (raw instanceof DataView) {
+      bytes = new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength);
+    } else if (raw instanceof ArrayBuffer) {
+      bytes = new Uint8Array(raw);
+    } else if (ArrayBuffer.isView(raw)) {
+      bytes = new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength);
+    } else {
+      return;
+    }
+    if (bytes.length < 3) return;
     const seqId = bytes[0] | (bytes[1] << 8);
     const status = bytes[2];
     const data = bytes.slice(3);

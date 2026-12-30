@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=1.1.0" />
 </head>
 <body>
   <div class="app-shell">
@@ -478,21 +478,24 @@
       <ol class="steps-list">
         <li>
           <span class="step-num">1</span>
-          <span>On iPhone/iPad, open this GitHub link in <strong>Path Browser</strong> or <strong>Bluefy</strong> (Safari does not support Web Bluetooth).</span>
+          <span>Open this link in <strong>Path Browser</strong> or <strong>Bluefy</strong> on iPhone/iPad (Safari blocks Bluetooth). Make sure Bluetooth permission is ON for that app in iOS Settings.</span>
         </li>
         <li>
           <span class="step-num">2</span>
-          <span>Put your Peak Pro or New Proxy in pairing mode: <strong>hold the power button until the light glows blue</strong>. Close the official Puffco app so Bluetooth is free.</span>
+          <span>Close any open <strong>puffco.app</strong> tab (a Peak only connects to one app at a time). If it still won’t show up, open <strong>iOS Settings → Bluetooth</strong>, tap <strong>(i)</strong> on your Peak, and tap <strong>Forget This Device</strong>.</span>
         </li>
         <li>
           <span class="step-num">3</span>
-          <span>Tap <strong>Connect Puffco</strong> below and accept the iOS Bluetooth pairing prompt. LunarPeak automatically unlocks LORAX or Legacy firmware.</span>
+          <span>Hold your Peak button for <strong>~6 seconds</strong> (keep holding past the off-blink) until the light pulses <strong>BLUE</strong>, then tap <strong>Connect Puffco</strong>. Look for your custom Peak name or a 12-character hex MAC ID (like <code>90AB96…</code>).</span>
         </li>
       </ol>
 
       <div style="display:flex; flex-direction:column; gap:10px;">
-        <button class="btn btn-primary btn-block" id="btn-modal-connect" type="button">Connect Puffco (Auto-Detect)</button>
-        <button class="btn btn-secondary btn-block" id="btn-modal-scan-all" type="button">Fallback: Scan All Nearby BLE Devices</button>
+        <button class="btn btn-primary btn-block" id="btn-modal-connect" type="button">Connect Puffco (Best for iPhone)</button>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <button class="btn btn-secondary btn-sm" id="btn-modal-scan-all" type="button">Scan All BLE</button>
+          <button class="btn btn-secondary btn-sm" id="btn-modal-scan-filtered" type="button">Filtered Scan</button>
+        </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
           <button class="btn btn-ghost btn-sm" id="btn-modal-sim-peak" type="button">Demo: Peak Pro 3DXL</button>
           <button class="btn btn-ghost btn-sm" id="btn-modal-sim-proxy" type="button">Demo: New Proxy</button>
@@ -590,6 +593,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=1.1.0"></script>
 </body>
 </html>
