@@ -659,6 +659,7 @@ export function getAchievementSummary(unlockOpts = false) {
       : { unlockAll: Boolean(unlockOpts), isAdmin: false, isDev: false };
 
   const unlockAll = Boolean(opts.unlockAll || opts.isAdmin || opts.isDev);
+  const unlockMythicFx = Boolean(unlockAll || opts.unlockMythicFx);
   const isAdmin = Boolean(opts.isAdmin || opts.isDev);
   const isDev = Boolean(opts.isDev);
 
@@ -673,6 +674,8 @@ export function getAchievementSummary(unlockOpts = false) {
     unlockedThemes.add('developer');
     unlockedThemes.add('devcyber');
   }
+
+  if (opts.unlockCreatorTheme) unlockedThemes.add('creator');
 
   const items = ACHIEVEMENTS.map((ach) => {
     const current = Math.min(ach.target, Number(data.metrics[ach.metric] || 0));
@@ -703,13 +706,13 @@ export function getAchievementSummary(unlockOpts = false) {
     let lockReason = '';
     if (sp.tier === 'dev') {
       available = isDev;
-      lockReason = 'Developer Mode';
+      lockReason = 'Developer Key';
     } else if (sp.tier === 'admin') {
       available = isAdmin;
       lockReason = 'Admin Mode';
     } else {
-      available = unlockAll || xp >= (sp.minXp || 0);
-      lockReason = `${sp.minXp || 0} XP`;
+      available = unlockMythicFx || xp >= (sp.minXp || 0);
+      lockReason = `${sp.minXp || 0} XP or Pro Pass`;
     }
     return { ...sp, available, lockReason };
   });

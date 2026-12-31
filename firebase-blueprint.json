@@ -1,0 +1,388 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile & Cloud Sync Snapshot",
+      "description": "Per-user synced preferences, custom moods, and profile vault.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated user UID owning this profile (immutable)",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name",
+          "maxLength": 60
+        },
+        "creatorHandle": {
+          "type": "string",
+          "description": "Optional creator or stream handle",
+          "maxLength": 32
+        },
+        "theme": {
+          "type": "string",
+          "description": "Selected theme identifier",
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_-]+$"
+        },
+        "specialFxId": {
+          "type": "string",
+          "description": "Optional active special FX color ID",
+          "maxLength": 40
+        },
+        "syncPayload": {
+          "type": "string",
+          "description": "JSON-serialized LunarPeak preferences, moods, and profile vault",
+          "maxLength": 50000
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Firestore server timestamp of profile creation (immutable)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Firestore server timestamp of last sync"
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "creatorHandle",
+        "theme",
+        "specialFxId",
+        "syncPayload",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StorePlan": {
+      "title": "Lunar Pass Store Plan",
+      "description": "Server-managed catalog item for LunarPeak paid passes and editions.",
+      "type": "object",
+      "properties": {
+        "planId": {
+          "type": "string",
+          "description": "Unique plan identifier",
+          "maxLength": 40,
+          "pattern": "^[a-z0-9_-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display title of the pass",
+          "maxLength": 60
+        },
+        "badge": {
+          "type": "string",
+          "description": "Badge text unlocked by this pass",
+          "maxLength": 24
+        },
+        "priceCents": {
+          "type": "integer",
+          "description": "Price in USD cents"
+        },
+        "currency": {
+          "type": "string",
+          "description": "ISO currency code",
+          "maxLength": 8
+        },
+        "tagline": {
+          "type": "string",
+          "description": "Short summary of perks",
+          "maxLength": 140
+        },
+        "features": {
+          "type": "array",
+          "description": "Bullet list of included features"
+        },
+        "tierRank": {
+          "type": "integer",
+          "description": "Numeric tier ordering (1..3)"
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether plan is available for purchase"
+        }
+      },
+      "required": [
+        "planId",
+        "name",
+        "badge",
+        "priceCents",
+        "currency",
+        "tagline",
+        "features",
+        "tierRank",
+        "active"
+      ]
+    },
+    "UserEntitlement": {
+      "title": "Server-Verified User Entitlements & Role Access",
+      "description": "Server-owned record tracking paid passes, admin privilege, and one-time developer key activation.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated user UID",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified account email",
+          "maxLength": 200
+        },
+        "tier": {
+          "type": "string",
+          "description": "Highest active pass tier (free, pro, creator, founders)",
+          "maxLength": 24
+        },
+        "isAdmin": {
+          "type": "boolean",
+          "description": "Whether account holds Admin privileges"
+        },
+        "devKeyIssued": {
+          "type": "boolean",
+          "description": "Whether the one-time Developer Key has already been generated once"
+        },
+        "devKeyIssuedAt": {
+          "type": "string",
+          "description": "ISO timestamp when the one-time Developer Key was generated",
+          "maxLength": 40
+        },
+        "devKeyHint": {
+          "type": "string",
+          "description": "Masked Developer Key suffix hint",
+          "maxLength": 40
+        },
+        "devUnlocked": {
+          "type": "boolean",
+          "description": "Whether Developer Mode has been unlocked with the Developer Key"
+        },
+        "devUnlockedAt": {
+          "type": "string",
+          "description": "ISO timestamp when Developer Mode was unlocked",
+          "maxLength": 40
+        },
+        "purchasedPlans": {
+          "type": "array",
+          "description": "List of unlocked plan IDs"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO update timestamp",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "ownerId",
+        "email",
+        "tier",
+        "isAdmin",
+        "devKeyIssued",
+        "devUnlocked",
+        "purchasedPlans",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Payment Order & Receipt",
+      "description": "Server-verified checkout order and receipt record.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "description": "Unique order identifier",
+          "maxLength": 64
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Buyer UID",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "description": "Buyer email",
+          "maxLength": 200
+        },
+        "planId": {
+          "type": "string",
+          "description": "Purchased plan ID",
+          "maxLength": 40
+        },
+        "planName": {
+          "type": "string",
+          "description": "Purchased plan display name",
+          "maxLength": 60
+        },
+        "amountCents": {
+          "type": "integer",
+          "description": "Charged amount in cents"
+        },
+        "currency": {
+          "type": "string",
+          "description": "Currency code",
+          "maxLength": 8
+        },
+        "status": {
+          "type": "string",
+          "description": "Payment status (pending, paid, refunded)",
+          "maxLength": 24
+        },
+        "paymentMode": {
+          "type": "string",
+          "description": "Gateway mode (stripe, instant_checkout, promo_code)",
+          "maxLength": 32
+        },
+        "receiptNumber": {
+          "type": "string",
+          "description": "Human-readable receipt number",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO creation timestamp",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "orderId",
+        "ownerId",
+        "email",
+        "planId",
+        "planName",
+        "amountCents",
+        "currency",
+        "status",
+        "paymentMode",
+        "receiptNumber",
+        "createdAt"
+      ]
+    },
+    "DeveloperKeyVault": {
+      "title": "One-Time Developer Key Hash Vault",
+      "description": "Server-only salted SHA-256 hash record ensuring the owner Developer Key is minted once and never exposed again.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner UID",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "description": "Owner email",
+          "maxLength": 200
+        },
+        "keySalt": {
+          "type": "string",
+          "description": "Random hex salt",
+          "maxLength": 64
+        },
+        "keySha256": {
+          "type": "string",
+          "description": "Salted SHA-256 hex digest of the normalized Developer Key",
+          "maxLength": 128
+        },
+        "keyHint": {
+          "type": "string",
+          "description": "Masked Developer Key hint",
+          "maxLength": 40
+        },
+        "issuedAt": {
+          "type": "string",
+          "description": "ISO timestamp of one-time issuance",
+          "maxLength": 40
+        },
+        "activated": {
+          "type": "boolean",
+          "description": "Whether the Developer Key has been redeemed"
+        }
+      },
+      "required": [
+        "ownerId",
+        "email",
+        "keySalt",
+        "keySha256",
+        "keyHint",
+        "issuedAt",
+        "activated"
+      ]
+    },
+    "PromoCode": {
+      "title": "VIP & Creator Promo Code",
+      "description": "Server-only promo or gift code generated by an Admin.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Uppercase promo code string",
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_-]+$"
+        },
+        "planId": {
+          "type": "string",
+          "description": "Plan unlocked by this code",
+          "maxLength": 40
+        },
+        "discountPct": {
+          "type": "integer",
+          "description": "Discount percentage (1..100)"
+        },
+        "maxUses": {
+          "type": "integer",
+          "description": "Maximum allowed redemptions"
+        },
+        "usedCount": {
+          "type": "integer",
+          "description": "Current redemption count"
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "Admin UID who created the code",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "code",
+        "planId",
+        "discountPct",
+        "maxUses",
+        "usedCount",
+        "createdBy",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/userProfiles/{userId}": {
+      "schema": "UserProfile",
+      "description": "Owner-editable synced profile, achievements, moods, and profile vault."
+    },
+    "/storePlans/{planId}": {
+      "schema": "StorePlan",
+      "description": "Catalog of LunarPeak passes and editions."
+    },
+    "/userEntitlements/{userId}": {
+      "schema": "UserEntitlement",
+      "description": "Server-owned pass entitlements, admin status, and developer key unlock status."
+    },
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "Server-owned payment receipts readable by the purchasing user."
+    },
+    "/developerKeys/{userId}": {
+      "schema": "DeveloperKeyVault",
+      "description": "Strictly server-only one-time Developer Key hash vault."
+    },
+    "/promoCodes/{codeId}": {
+      "schema": "PromoCode",
+      "description": "Strictly server-only Admin promo and VIP gift codes."
+    }
+  }
+}

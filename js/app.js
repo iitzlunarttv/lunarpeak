@@ -51,6 +51,12 @@ import {
   exportCreatorPack,
   parseCreatorPack,
 } from './creator.js';
+import {
+  LunarCloudClient,
+  enforceLocalhostRedirectGuard,
+  getStandaloneSignInUrl,
+  isEmbeddedOrNativeWebview,
+} from './cloud.js';
 
 const PREFS_KEY = 'lunarpeak.prefs.v1';
 const DIAL_ARC_LEN = 433.54;
@@ -61,7 +67,7 @@ const THEMES = [
   { id: 'pearl',      name: 'Pearl',       sub: 'Ceramic Light',     bg: '#f3f1ec', accent: '#b47b38' },
   { id: 'flourish',   name: 'Flourish',    sub: 'Anodized Forest',   bg: '#0c1410', accent: '#d98a4e' },
   { id: 'desert',     name: 'Desert',      sub: 'Copper Sand',       bg: '#14110e', accent: '#e07a5f' },
-  { id: 'guardian',   name: 'Guardian',    sub: 'Titanium Steel',    bg: '#0f1216', accent: '#38bdf8' },
+  { id: 'guardian',    name: 'Guardian',    sub: 'Titanium Steel',    bg: '#0f1216', accent: '#38bdf8' },
   { id: 'daybreak',   name: 'Daybreak',    sub: 'Solar Dusk',        bg: '#101216', accent: '#f97316' },
   { id: 'midnight',   name: 'Midnight',    sub: 'Night Owl Unlock',  bg: '#090a16', accent: '#818cf8', requiresUnlock: true, unlockHint: 'Night Owl' },
   { id: 'cyberjade',  name: 'Cyber Jade',  sub: 'Vault Unlock',      bg: '#07120f', accent: '#10b981', requiresUnlock: true, unlockHint: 'Vault Curator' },
@@ -72,10 +78,10 @@ const THEMES = [
   { id: 'eclipse',    name: 'Eclipse',     sub: '1,000 Dabs Unlock', bg: '#0f080a', accent: '#ef4444', requiresUnlock: true, unlockHint: '1,000 Dabs' },
   { id: 'voidgold',   name: 'Void Gold',   sub: '2,500 Dabs Unlock', bg: '#050507', accent: '#facc15', requiresUnlock: true, unlockHint: '2,500 Dabs' },
   { id: 'prismatic',  name: 'Cosmic Prism',sub: '5,000 Dabs Unlock', bg: '#090814', accent: '#d946ef', requiresUnlock: true, unlockHint: '5,000 Dabs' },
-  { id: 'creator',    name: 'Creator',     sub: 'Creator Gold',      bg: '#09090b', accent: '#ffd166', requiresUnlock: true, unlockHint: 'Creator Mode' },
+  { id: 'creator',    name: 'Creator',     sub: 'Creator Gold',      bg: '#09090b', accent: '#ffd166', requiresUnlock: true, unlockHint: 'Creator Pass' },
   { id: 'admin',      name: 'Sovereign',   sub: 'Admin Exclusive',   bg: '#0b060a', accent: '#ff2e63', requiresUnlock: true, roleTier: 'admin', unlockHint: 'Admin Mode' },
-  { id: 'developer',  name: 'Dev Matrix',  sub: 'Dev Exclusive',     bg: '#040b07', accent: '#00ff88', requiresUnlock: true, roleTier: 'dev',   unlockHint: 'Developer Mode' },
-  { id: 'devcyber',   name: 'Dev Cyber',   sub: 'Dev Exclusive',     bg: '#050914', accent: '#00f5ff', requiresUnlock: true, roleTier: 'dev',   unlockHint: 'Developer Mode' },
+  { id: 'developer',  name: 'Dev Matrix',  sub: 'Dev Exclusive',     bg: '#040b07', accent: '#00ff88', requiresUnlock: true, roleTier: 'dev',   unlockHint: 'Developer Key' },
+  { id: 'devcyber',   name: 'Dev Cyber',   sub: 'Dev Exclusive',     bg: '#050914', accent: '#00f5ff', requiresUnlock: true, roleTier: 'dev',   unlockHint: 'Developer Key' },
 ];
 
 const MOOD_SWATCHES = [
@@ -111,6 +117,24 @@ let devHudLoopActive = false;
 let specialLedTimer = null;
 let activeSpecialMood = null;
 let specialLedStep = 0;
+let checkoutMethod = 'card';
+let pendingOneTimeDevKey = '';
+let cloudHydratedUid = '';
+let cloudState = {
+  user: null,
+  entitlements: {
+    tier: 'free',
+    isAdmin: false,
+    devKeyIssued: false,
+    devKeyHint: '',
+    devUnlocked: false,
+    purchasedPlans: [],
+  },
+  cloudProfile: null,
+  storePlans: [],
+  orders: [],
+  stripeConfigured: false,
+};
 let overlayChannel = null;
 try { overlayChannel = new BroadcastChannel('lunarpeak-overlay'); } catch {}
 
@@ -124,6 +148,32 @@ const simDriver = new PuffcoSimulator({
   onState: (st) => handleDeviceState(st),
   onLog: (entry) => appendLog(entry),
   onDisconnect: () => handleDisconnected(),
+});
+
+const cloudClient = new LunarCloudClient({
+  onUpdate: (next) => {
+    cloudState = next;
+    enforceRoleEntitlements();
+    applyCustomEverything();
+    renderAchievementsAndUnlocks();
+    renderThemes();
+    renderFlexCard();
+    renderAccountAndStoreModal();
+  },
+  onOneTimeDevKey: (rawKey) => {
+    showOneTimeDevKeyModal(rawKey);
+  },
+  onAuthFallbackNeeded: (url) => {
+    const box = $('auth-browser-fallback');
+    const link = $('link-open-browser-signin');
+    if (box && link) {
+      link.href = url;
+      box.hidden = false;
+    }
+  },
+  onCloudProfileLoaded: (prof) => {
+    applyLoadedCloudProfile(prof);
+  },
 });
 
 // Initialize with idle disconnected state
@@ -154,6 +204,8 @@ function loadPrefs() {
     overlayBatt: true,
     adminMode: false,
     devMode: false,
+    deviceDevVerified: false,
+    deviceDevHint: '',
     roleBadgeLabel: '',
     adminPin: '',
     adminOverclock: false,
@@ -236,17 +288,58 @@ function showToast(msg) {
   toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
 }
 
+function isDevAuthorized() {
+  return Boolean(cloudState.entitlements?.devUnlocked || prefs.deviceDevVerified);
+}
+
+function isAdminAuthorized() {
+  return Boolean(cloudState.entitlements?.isAdmin || isDevAuthorized());
+}
+
+function enforceRoleEntitlements() {
+  let changed = false;
+  if (prefs.devMode && !isDevAuthorized()) {
+    prefs.devMode = false;
+    changed = true;
+  }
+  if (prefs.adminMode && !isAdminAuthorized()) {
+    prefs.adminMode = false;
+    changed = true;
+  }
+  if (changed) savePrefs();
+}
+
+function getEffectivePassTier() {
+  return String(cloudState.entitlements?.tier || 'free');
+}
+
 function getUnlockOpts() {
+  const canDev = isDevAuthorized() && Boolean(prefs.devMode);
+  const canAdmin = (isAdminAuthorized() && Boolean(prefs.adminMode)) || canDev;
+  const tier = getEffectivePassTier();
+  const plans = Array.isArray(cloudState.entitlements?.purchasedPlans)
+    ? cloudState.entitlements.purchasedPlans
+    : [];
+  const hasPro = tier === 'pro' || tier === 'creator' || tier === 'founders' || plans.includes('pro');
+  const hasCreator = tier === 'creator' || tier === 'founders' || plans.includes('creator');
+  const hasFounders = tier === 'founders' || plans.includes('founders');
+
   return {
-    unlockAll: Boolean(prefs.creatorUnlockAll),
-    isAdmin: Boolean(prefs.adminMode || prefs.devMode),
-    isDev: Boolean(prefs.devMode),
+    unlockAll: Boolean(prefs.creatorUnlockAll || canAdmin || canDev || hasFounders),
+    unlockMythicFx: Boolean(hasPro || hasCreator || hasFounders),
+    unlockCreatorTheme: Boolean(hasCreator || hasFounders || prefs.creatorMode),
+    isAdmin: canAdmin,
+    isDev: canDev,
   };
 }
 
 function getActiveRoleBadgeInfo() {
   const customLabel = (prefs.roleBadgeLabel || '').trim();
-  if (prefs.devMode) {
+  const canDev = isDevAuthorized() && Boolean(prefs.devMode);
+  const canAdmin = (isAdminAuthorized() && Boolean(prefs.adminMode)) || canDev;
+  const tier = getEffectivePassTier();
+
+  if (canDev) {
     return {
       visible: true,
       cls: 'creator-crown-pill role-dev',
@@ -254,7 +347,7 @@ function getActiveRoleBadgeInfo() {
       flexText: customLabel ? `⚡ ${customLabel}` : '⚡ DEVELOPER',
     };
   }
-  if (prefs.adminMode) {
+  if (canAdmin) {
     return {
       visible: true,
       cls: 'creator-crown-pill role-admin',
@@ -262,7 +355,7 @@ function getActiveRoleBadgeInfo() {
       flexText: customLabel ? `🛡 ${customLabel}` : '🛡 ADMIN',
     };
   }
-  if (prefs.creatorMode) {
+  if (prefs.creatorMode || tier === 'creator') {
     return {
       visible: true,
       cls: 'creator-crown-pill',
@@ -270,7 +363,281 @@ function getActiveRoleBadgeInfo() {
       flexText: '',
     };
   }
+  if (tier === 'founders') {
+    return {
+      visible: true,
+      cls: 'creator-crown-pill',
+      text: '👑 FOUNDER',
+      flexText: '👑 FOUNDER',
+    };
+  }
+  if (tier === 'pro') {
+    return {
+      visible: true,
+      cls: 'creator-crown-pill',
+      text: '★ PRO',
+      flexText: '★ PRO',
+    };
+  }
   return { visible: false, cls: 'creator-crown-pill', text: '', flexText: '' };
+}
+
+function showOneTimeDevKeyModal(rawKey) {
+  if (!rawKey) return;
+  pendingOneTimeDevKey = rawKey;
+  soundEngine.playUnlock();
+  if ($('onetime-devkey-value')) $('onetime-devkey-value').textContent = rawKey;
+  if ($('chk-saved-onetime-key')) $('chk-saved-onetime-key').checked = false;
+  if ($('btn-close-onetime-key')) $('btn-close-onetime-key').disabled = true;
+  openModal('modal-onetime-devkey');
+}
+
+function formatPriceUsd(cents) {
+  const val = Number(cents || 0) / 100;
+  return `$${val.toFixed(2)}`;
+}
+
+function renderAccountAndStoreModal() {
+  const u = cloudState.user;
+  const ent = cloudState.entitlements || {};
+  const tier = getEffectivePassTier();
+
+  // Topbar Account Pill & Studio Strip
+  const pill = $('btn-open-account');
+  const avatarSm = $('header-account-avatar');
+  const iconSm = $('header-account-icon');
+  const labelSm = $('header-account-label');
+  if (pill) pill.classList.toggle('signed-in', Boolean(u));
+  if (u) {
+    if (avatarSm && u.photoURL) {
+      avatarSm.src = u.photoURL;
+      avatarSm.hidden = false;
+      if (iconSm) iconSm.hidden = true;
+    } else {
+      if (avatarSm) avatarSm.hidden = true;
+      if (iconSm) iconSm.hidden = false;
+    }
+    const shortName = (u.displayName || u.email || 'Account').split(' ')[0].slice(0, 11);
+    if (labelSm) labelSm.textContent = shortName;
+    if ($('studio-account-title')) {
+      $('studio-account-title').textContent = `${u.displayName || u.email} • ${tier.toUpperCase()}`;
+    }
+    if ($('studio-account-sub')) {
+      $('studio-account-sub').textContent = ent.devUnlocked
+        ? 'Developer Key active • Profile & Vault cloud sync ready'
+        : 'Signed in • Sync your Profile Vault or manage Lunar Passes';
+    }
+  } else {
+    if (avatarSm) avatarSm.hidden = true;
+    if (iconSm) iconSm.hidden = false;
+    if (labelSm) labelSm.textContent = 'Sign in';
+    if ($('studio-account-title')) $('studio-account-title').textContent = 'Account & Lunar Pass Store';
+    if ($('studio-account-sub')) {
+      $('studio-account-sub').textContent = 'Sign in to sync your Vault, unlock Passes, or claim owner keys';
+    }
+  }
+
+  // Modal Signed-in vs Signed-out
+  if ($('account-signed-out')) $('account-signed-out').hidden = Boolean(u);
+  if ($('account-signed-in')) $('account-signed-in').hidden = !u;
+
+  if (!u && isEmbeddedOrNativeWebview()) {
+    const fb = $('auth-browser-fallback');
+    const link = $('link-open-browser-signin');
+    if (fb && link) {
+      link.href = getStandaloneSignInUrl();
+      fb.hidden = false;
+    }
+  }
+
+  if (u) {
+    if ($('account-name')) $('account-name').textContent = u.displayName || 'Lunar Member';
+    if ($('account-email')) $('account-email').textContent = u.email || '';
+    const avLg = $('account-avatar');
+    if (avLg) {
+      if (u.photoURL) {
+        avLg.src = u.photoURL;
+        avLg.hidden = false;
+      } else {
+        avLg.hidden = true;
+      }
+    }
+    const tierPill = $('account-tier-pill');
+    if (tierPill) {
+      if (ent.devUnlocked) {
+        tierPill.className = 'creator-crown-pill role-dev';
+        tierPill.textContent = '⚡ DEVELOPER';
+      } else if (ent.isAdmin) {
+        tierPill.className = 'creator-crown-pill role-admin';
+        tierPill.textContent = '🛡 ADMIN';
+      } else {
+        tierPill.className = 'creator-crown-pill';
+        tierPill.textContent = tier === 'founders' ? '👑 FOUNDER' : tier === 'creator' ? '★ CREATOR' : tier === 'pro' ? '★ PRO' : 'FREE';
+      }
+    }
+    const keyNote = $('account-devkey-note');
+    if (keyNote) {
+      if (ent.devKeyIssued) {
+        keyNote.hidden = false;
+        keyNote.textContent = `One-Time Dev Key Issued (${ent.devKeyHint || 'LPK-DEV-••••'}) • ${ent.devUnlocked ? 'Activated' : 'Paste in Admin/Dev to unlock'}`;
+      } else {
+        keyNote.hidden = true;
+      }
+    }
+  }
+
+  // Store Gateway Badge & Plans Grid
+  if ($('store-gateway-badge')) {
+    $('store-gateway-badge').textContent = cloudState.stripeConfigured ? 'Stripe Checkout' : 'Instant Unlock';
+  }
+  if ($('checkout-card-fields')) {
+    $('checkout-card-fields').hidden = Boolean(cloudState.stripeConfigured || checkoutMethod !== 'card');
+  }
+
+  const plansEl = $('store-plans-list');
+  if (plansEl) {
+    const plans = cloudState.storePlans || [];
+    if (!plans.length) {
+      plansEl.innerHTML = '<p class="banner-desc">Loading Lunar Passes…</p>';
+    } else {
+      const ownedSet = new Set(ent.purchasedPlans || []);
+      const tierRanks = { free: 0, pro: 1, creator: 2, founders: 3 };
+      const userRank = tierRanks[tier] || 0;
+
+      plansEl.innerHTML = plans
+        .map((p) => {
+          const isOwned = ownedSet.has(p.planId) || userRank >= Number(p.tierRank || 99);
+          const featured = p.planId === 'founders';
+          const feats = (Array.isArray(p.features) ? p.features : [])
+            .map((f) => `<li>${escapeHtml(f)}</li>`)
+            .join('');
+          return `
+            <div class="store-plan-card ${isOwned ? 'owned' : featured ? 'featured' : ''}">
+              <div class="store-plan-head">
+                <div>
+                  <span class="store-plan-title">${escapeHtml(p.name)}</span>
+                  <span class="creator-crown-pill" style="margin-left:6px;">${escapeHtml(p.badge || '')}</span>
+                </div>
+                <span class="store-plan-price">${formatPriceUsd(p.priceCents)}</span>
+              </div>
+              <div class="setting-desc">${escapeHtml(p.tagline || '')}</div>
+              <ul class="store-plan-features">${feats}</ul>
+              <button type="button" class="btn ${isOwned ? 'btn-secondary' : 'btn-primary'} btn-sm btn-block"
+                      data-buy-plan="${escapeHtml(p.planId)}" ${isOwned ? 'disabled' : ''}>
+                ${isOwned ? '✓ Unlocked on Your Account' : `Unlock ${escapeHtml(p.name)} — ${formatPriceUsd(p.priceCents)}`}
+              </button>
+            </div>`;
+        })
+        .join('');
+    }
+  }
+
+  // Receipts List
+  const ordersSec = $('account-orders-section');
+  const ordersList = $('account-orders-list');
+  if (ordersSec && ordersList) {
+    const orders = cloudState.orders || [];
+    ordersSec.hidden = !orders.length;
+    if ($('account-orders-count')) {
+      $('account-orders-count').textContent = `${orders.length} receipt${orders.length === 1 ? '' : 's'}`;
+    }
+    ordersList.innerHTML = orders
+      .slice(0, 8)
+      .map((o) => {
+        const dateStr = o.createdAt ? new Date(o.createdAt).toLocaleDateString() : '';
+        return `
+          <div class="receipt-row">
+            <div>
+              <strong>${escapeHtml(o.planName || o.planId)}</strong>
+              <div class="setting-desc mono">${escapeHtml(o.receiptNumber || o.orderId)} • ${dateStr}</div>
+            </div>
+            <div class="mono" style="text-align:right;">
+              <strong>${formatPriceUsd(o.amountCents)}</strong>
+              <div class="setting-desc" style="color:var(--status-ok);">${escapeHtml(String(o.status || 'paid').toUpperCase())}</div>
+            </div>
+          </div>`;
+      })
+      .join('');
+  }
+}
+
+async function syncAccountProfileToCloud() {
+  const summary = getAchievementSummary(getUnlockOpts());
+  const snapshot = {
+    prefs: {
+      unit: prefs.unit,
+      theme: prefs.theme,
+      chimePack: prefs.chimePack,
+      appTitle: prefs.appTitle,
+      customTheme: prefs.customTheme,
+      specialFxId: prefs.specialFxId,
+      dialStyle: prefs.dialStyle,
+      dialGlow: prefs.dialGlow,
+      radius: prefs.radius,
+      creatorMode: prefs.creatorMode,
+      creatorHandle: prefs.creatorHandle,
+    },
+    customMoods: loadCustomMoods(),
+    vault: loadVault(),
+    achievementsRaw: localStorage.getItem('lunarpeak.achievements.v1') || '',
+  };
+
+  await cloudClient.saveCloudProfile({
+    displayName: cloudState.user?.displayName || prefs.creatorHandle || 'Lunar Member',
+    creatorHandle: prefs.creatorHandle || '',
+    theme: prefs.theme || 'lunar',
+    specialFxId: prefs.specialFxId || '',
+    syncPayload: JSON.stringify(snapshot),
+  });
+}
+
+function applyLoadedCloudProfile(prof) {
+  if (!prof || !prof.ownerId || cloudHydratedUid === prof.ownerId) return;
+  cloudHydratedUid = prof.ownerId;
+  if (!prof.syncPayload) return;
+
+  try {
+    const parsed = JSON.parse(prof.syncPayload);
+    if (parsed.prefs && typeof parsed.prefs === 'object') {
+      Object.assign(prefs, parsed.prefs);
+      savePrefs();
+    }
+    if (Array.isArray(parsed.customMoods) && parsed.customMoods.length && !loadCustomMoods().length) {
+      for (const m of parsed.customMoods.slice(0, 12)) {
+        saveCustomMood(m);
+      }
+      renderSavedMoods();
+    }
+    if (Array.isArray(parsed.vault) && parsed.vault.length && !loadVault().length) {
+      for (const v of parsed.vault.slice(0, 12)) {
+        addToVault(v, v.note || 'Synced from Account');
+      }
+      renderVaultList();
+    }
+    applyTheme(prefs.theme || 'lunar', { keepCustomColors: Boolean(prefs.customTheme || prefs.specialFxId) });
+    renderAll();
+  } catch {}
+}
+
+async function refreshAdminStoreStats() {
+  if (!cloudState.user || !isAdminAuthorized()) return;
+  try {
+    const data = await cloudClient.fetchAdminOverview();
+    if ($('admin-paid-orders')) $('admin-paid-orders').textContent = String(data.paidOrders ?? 0);
+    if ($('admin-revenue-total')) $('admin-revenue-total').textContent = formatPriceUsd(data.revenueCents ?? 0);
+    const listEl = $('admin-promo-list');
+    if (listEl) {
+      const promos = Array.isArray(data.promoCodes) ? data.promoCodes : [];
+      listEl.innerHTML = promos.length
+        ? promos
+            .map(
+              (p) =>
+                `<span class="saved-mood-chip mono">${escapeHtml(p.code)} <small style="opacity:0.7;">(${escapeHtml(p.planId)} • ${p.usedCount}/${p.maxUses})</small></span>`
+            )
+            .join('')
+        : '<span class="card-meta">No VIP promo codes created yet.</span>';
+    }
+  } catch {}
 }
 
 function logDevPacket(tag, msg) {
@@ -279,7 +646,7 @@ function logDevPacket(tag, msg) {
   devPacketLines.push(`[${ts}] [${tag}] ${msg}`);
   if (devPacketLines.length > 80) devPacketLines.shift();
   const box = $('dev-packet-box');
-  if (box && prefs.devMode) {
+  if (box && prefs.devMode && isDevAuthorized()) {
     box.textContent = devPacketLines.join('\n');
     box.scrollTop = box.scrollHeight;
   }
@@ -292,7 +659,7 @@ function logDevPacket(tag, msg) {
 }
 
 function updateDevHudTelemetry(st) {
-  if (!prefs.devMode || !prefs.devHud) return;
+  if (!prefs.devMode || !isDevAuthorized() || !prefs.devHud) return;
   if ($('dev-hud-fps')) $('dev-hud-fps').textContent = `${devFps}fps`;
   if ($('dev-hud-proto')) {
     $('dev-hud-proto').textContent = st?.connected ? (st.family || 'BLE').toUpperCase() : 'IDLE';
@@ -309,7 +676,7 @@ function updateDevHudTelemetry(st) {
 }
 
 function ensureDevFpsLoop() {
-  if (!prefs.devMode || !prefs.devHud) {
+  if (!prefs.devMode || !isDevAuthorized() || !prefs.devHud) {
     devHudLoopActive = false;
     return;
   }
@@ -319,7 +686,7 @@ function ensureDevFpsLoop() {
   devFpsLastMs = performance.now();
 
   const tick = (now) => {
-    if (!devHudLoopActive || !prefs.devMode || !prefs.devHud) {
+    if (!devHudLoopActive || !prefs.devMode || !isDevAuthorized() || !prefs.devHud) {
       devHudLoopActive = false;
       return;
     }
@@ -392,6 +759,7 @@ function clearCustomColorOverrides() {
 }
 
 function applyCustomEverything() {
+  enforceRoleEntitlements();
   const root = document.documentElement;
   root.setAttribute('data-dial-style', prefs.dialStyle || 'classic');
   root.setAttribute('data-radius', prefs.radius || 'sleek');
@@ -439,12 +807,13 @@ function applyCustomEverything() {
     badge.textContent = info.text;
   }
 
+  const activeDev = Boolean(isDevAuthorized() && prefs.devMode);
   // Developer HUD & Layout Grid Outlines
   const hud = $('dev-hud-bar');
   if (hud) {
-    hud.hidden = !(prefs.devMode && prefs.devHud);
+    hud.hidden = !(activeDev && prefs.devHud);
   }
-  document.body.classList.toggle('dev-grid-debug', Boolean(prefs.devMode && prefs.devGrid));
+  document.body.classList.toggle('dev-grid-debug', Boolean(activeDev && prefs.devGrid));
   ensureDevFpsLoop();
   updateDevHudTelemetry(deviceState);
 
@@ -470,11 +839,40 @@ function applyCustomEverything() {
 }
 
 function renderAdminDevPanel() {
-  const isAdmin = Boolean(prefs.adminMode || prefs.devMode);
-  const isDev = Boolean(prefs.devMode);
+  const canAdmin = isAdminAuthorized();
+  const canDev = isDevAuthorized();
+  const isDev = Boolean(canDev && prefs.devMode);
+  const isAdmin = Boolean((canAdmin && prefs.adminMode) || isDev);
 
-  if ($('toggle-admin-mode')) $('toggle-admin-mode').checked = Boolean(prefs.adminMode);
-  if ($('toggle-dev-mode')) $('toggle-dev-mode').checked = isDev;
+  if ($('toggle-admin-mode')) {
+    $('toggle-admin-mode').disabled = !canAdmin;
+    $('toggle-admin-mode').checked = Boolean(canAdmin && prefs.adminMode);
+  }
+  if ($('btn-admin-signin-prompt')) {
+    $('btn-admin-signin-prompt').hidden = Boolean(cloudState.user || canAdmin);
+  }
+  if ($('toggle-dev-mode')) {
+    $('toggle-dev-mode').disabled = !canDev;
+    $('toggle-dev-mode').checked = isDev;
+  }
+
+  const keyBadge = $('dev-key-lock-badge');
+  const keyDesc = $('dev-key-status-desc');
+  if (keyBadge) {
+    keyBadge.textContent = canDev ? '✓ VERIFIED' : 'LOCKED';
+    keyBadge.style.color = canDev ? '#00ff88' : '';
+  }
+  if (keyDesc) {
+    const hint = cloudState.entitlements?.devKeyHint || prefs.deviceDevHint;
+    if (canDev) {
+      keyDesc.textContent = `Developer Key verified${hint ? ` (${hint})` : ''} — Developer Mode switch is unlocked.`;
+    } else if (cloudState.entitlements?.devKeyIssued) {
+      keyDesc.textContent = `Your one-time Developer Key (${hint || 'LPK-DEV-••••'}) was already generated on first login. Paste it below to unlock Developer Mode.`;
+    } else {
+      keyDesc.textContent = 'Randomly generated once when the developer signs in. Enter your Developer Key to unlock Developer Mode, Matrix/Chroma colors & BLE Inspector.';
+    }
+  }
+
   if ($('input-role-badge-label') && document.activeElement !== $('input-role-badge-label')) {
     $('input-role-badge-label').value = prefs.roleBadgeLabel || '';
   }
@@ -489,14 +887,14 @@ function renderAdminDevPanel() {
       statusPill.textContent = '🛡 ADMIN';
     } else {
       statusPill.className = 'creator-crown-pill';
-      statusPill.textContent = 'STANDARD';
+      statusPill.textContent = getEffectivePassTier().toUpperCase();
     }
   }
 
   if ($('admin-pin-status')) {
     $('admin-pin-status').textContent = prefs.adminPin
       ? 'PIN Protected — enter your PIN when toggling Admin/Dev roles'
-      : 'Unlocked (Owner Mode) — set a PIN to guard Admin/Dev toggles on shared devices';
+      : 'Set an extra PIN to guard active Admin/Dev toggles on shared devices';
   }
 
   if ($('admin-locked-note')) $('admin-locked-note').hidden = isAdmin;
@@ -839,7 +1237,7 @@ function renderAll() {
   // Header
   const brandFallback = (prefs.appTitle || '').trim() || 'LunarPeak';
   $('header-device-name').textContent = connected ? st.deviceName : brandFallback;
-  $('header-protocol').textContent = connected ? st.protocolLabel : 'Ready to pair • No cloud login';
+  $('header-protocol').textContent = connected ? st.protocolLabel : 'Ready to pair • Direct Bluetooth';
 
   const dot = $('header-status-dot');
   dot.className = 'status-dot' + (connected ? (st.simulated ? ' simulated' : ' connected') : '');
@@ -2533,6 +2931,178 @@ function bindEvents() {
     e.target.value = '';
   });
 
+  // ===== Account, Lunar Pass Store & One-Time Developer Key =====
+  const openAccountStoreModal = () => {
+    renderAccountAndStoreModal();
+    cloudClient.fetchStoreCatalog().catch(() => {});
+    openModal('modal-account');
+  };
+
+  $('btn-open-account')?.addEventListener('click', openAccountStoreModal);
+  $('btn-studio-open-store')?.addEventListener('click', openAccountStoreModal);
+  $('btn-admin-signin-prompt')?.addEventListener('click', openAccountStoreModal);
+
+  $('btn-google-signin')?.addEventListener('click', async () => {
+    try {
+      const user = await cloudClient.signInWithGoogle();
+      if (user) {
+        showToast(`Signed in as ${user.displayName || user.email}`);
+      }
+    } catch (err) {
+      if (err?.code !== 'auth/popup-closed-by-user') {
+        showToast(err.message || 'Sign-in could not complete');
+      }
+    }
+  });
+
+  $('btn-google-signout')?.addEventListener('click', async () => {
+    await cloudClient.signOutUser();
+    enforceRoleEntitlements();
+    applyCustomEverything();
+    renderAchievementsAndUnlocks();
+    renderThemes();
+    showToast('Signed out');
+  });
+
+  const handleCloudSyncClick = async () => {
+    try {
+      await syncAccountProfileToCloud();
+      showToast('Synced Profile, Trophies & Vault to your account!');
+    } catch (err) {
+      if (err?.code !== 'auth/popup-closed-by-user') {
+        showToast(`Sync error: ${err.message || 'Sign in required'}`);
+      }
+    }
+  };
+  $('btn-sync-cloud-now')?.addEventListener('click', handleCloudSyncClick);
+  $('btn-studio-sync')?.addEventListener('click', handleCloudSyncClick);
+
+  document.addEventListener('click', (e) => {
+    const buyBtn = e.target.closest('[data-buy-plan]');
+    if (buyBtn && !buyBtn.disabled) {
+      const planId = buyBtn.dataset.buyPlan;
+      const plan = (cloudState.storePlans || []).find((p) => p.planId === planId);
+      if (plan) {
+        $('checkout-plan-id').value = plan.planId;
+        $('checkout-plan-name').textContent = plan.name;
+        $('checkout-plan-price').textContent = formatPriceUsd(plan.priceCents);
+        $('checkout-sheet').hidden = false;
+        $('checkout-sheet').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    const methodBtn = e.target.closest('[data-pay-method]');
+    if (methodBtn) {
+      checkoutMethod = methodBtn.dataset.payMethod || 'card';
+      document.querySelectorAll('[data-pay-method]').forEach((b) => b.classList.toggle('active', b === methodBtn));
+      if ($('checkout-card-fields')) {
+        $('checkout-card-fields').hidden = Boolean(cloudState.stripeConfigured || checkoutMethod !== 'card');
+      }
+    }
+  });
+
+  $('btn-cancel-checkout')?.addEventListener('click', () => {
+    if ($('checkout-sheet')) $('checkout-sheet').hidden = true;
+  });
+
+  $('checkout-sheet')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const planId = $('checkout-plan-id')?.value || 'pro';
+    const promoCode = ($('input-checkout-promo')?.value || '').trim();
+    const cardholderName = ($('checkout-card-name')?.value || '').trim();
+    const submitBtn = $('btn-submit-checkout');
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      const res = await cloudClient.checkoutPlan({
+        planId,
+        promoCode,
+        paymentMethod: checkoutMethod,
+        cardholderName,
+      });
+
+      if (res.mode === 'stripe_redirect' && res.checkoutUrl) {
+        window.location.assign(res.checkoutUrl);
+        return;
+      }
+
+      soundEngine.playUnlock();
+      if ($('checkout-sheet')) $('checkout-sheet').hidden = true;
+      if ($('input-checkout-promo')) $('input-checkout-promo').value = '';
+      renderAccountAndStoreModal();
+      renderAchievementsAndUnlocks();
+      renderThemes();
+      renderFlexCard();
+      showToast(`🎉 Unlocked ${res.order?.planName || 'Lunar Pass'}! Receipt ${res.order?.receiptNumber || ''}`);
+    } catch (err) {
+      showToast(err.message || 'Checkout could not complete');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+
+  // One-Time Developer Key Vault Modal Controls
+  $('btn-copy-onetime-key')?.addEventListener('click', async () => {
+    if (!pendingOneTimeDevKey) return;
+    try {
+      await navigator.clipboard.writeText(pendingOneTimeDevKey);
+      showToast('Copied your One-Time Developer Key!');
+    } catch {
+      showToast('Select & copy the key shown above');
+    }
+  });
+
+  $('btn-download-onetime-key')?.addEventListener('click', () => {
+    if (!pendingOneTimeDevKey) return;
+    const content = [
+      'LunarPeak — One-Time Developer Key Backup',
+      `Issued: ${new Date().toISOString()}`,
+      `Developer Key: ${pendingOneTimeDevKey}`,
+      '',
+      'Paste this key in Studio -> Admin/Dev -> Developer Key Unlock on Web, iPhone (.ipa), or macOS (.dmg).',
+    ].join('\n');
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'lunarpeak-developer-key.txt';
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Downloaded lunarpeak-developer-key.txt');
+  });
+
+  $('btn-activate-onetime-key')?.addEventListener('click', async () => {
+    if (!pendingOneTimeDevKey) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(pendingOneTimeDevKey).catch(() => {});
+      }
+      await cloudClient.activateDeveloperKey(pendingOneTimeDevKey);
+      prefs.deviceDevVerified = true;
+      prefs.devMode = true;
+      prefs.adminMode = true;
+      savePrefs();
+      applyCustomEverything();
+      renderAchievementsAndUnlocks();
+      renderThemes();
+      renderFlexCard();
+      if ($('chk-saved-onetime-key')) $('chk-saved-onetime-key').checked = true;
+      if ($('btn-close-onetime-key')) $('btn-close-onetime-key').disabled = false;
+      showToast('⚡ Developer Key copied & Developer Mode activated!');
+    } catch (err) {
+      showToast(err.message || 'Activation failed');
+    }
+  });
+
+  $('chk-saved-onetime-key')?.addEventListener('change', (e) => {
+    if ($('btn-close-onetime-key')) $('btn-close-onetime-key').disabled = !e.target.checked;
+  });
+
+  $('btn-close-onetime-key')?.addEventListener('click', () => {
+    pendingOneTimeDevKey = '';
+    closeModal('modal-onetime-devkey');
+  });
+
   // ===== Studio: Admin & Developer Suite =====
   const verifyAdminPin = () => {
     if (!prefs.adminPin) return true;
@@ -2542,7 +3112,38 @@ function bindEvents() {
     return false;
   };
 
+  $('btn-activate-dev-key')?.addEventListener('click', async () => {
+    const raw = ($('input-dev-key-unlock')?.value || '').trim();
+    if (!raw) {
+      showToast('Paste your LPK-DEV Developer Key first');
+      return;
+    }
+    try {
+      const res = await cloudClient.activateDeveloperKey(raw);
+      prefs.deviceDevVerified = true;
+      prefs.deviceDevHint = res.keyHint || cloudState.entitlements?.devKeyHint || '';
+      prefs.devMode = true;
+      prefs.adminMode = true;
+      if ($('input-dev-key-unlock')) $('input-dev-key-unlock').value = '';
+      savePrefs();
+      soundEngine.playUnlock();
+      applyCustomEverything();
+      renderAchievementsAndUnlocks();
+      renderThemes();
+      renderFlexCard();
+      refreshAdminStoreStats();
+      showToast('⚡ Developer Key verified — Developer & Admin Suites unlocked!');
+    } catch (err) {
+      showToast(err.message || 'Invalid Developer Key');
+    }
+  });
+
   $('toggle-admin-mode')?.addEventListener('change', (e) => {
+    if (!isAdminAuthorized()) {
+      e.target.checked = false;
+      showToast('Sign in with your Admin account or enter your Developer Key first');
+      return;
+    }
     if (e.target.checked && !verifyAdminPin()) {
       e.target.checked = false;
       return;
@@ -2553,11 +3154,19 @@ function bindEvents() {
     renderAchievementsAndUnlocks();
     renderThemes();
     renderFlexCard();
-    if (prefs.adminMode) soundEngine.playUnlock();
+    if (prefs.adminMode) {
+      soundEngine.playUnlock();
+      refreshAdminStoreStats();
+    }
     showToast(prefs.adminMode ? '🛡 Admin Mode active — exclusive colors & controls unlocked!' : 'Admin Mode disabled');
   });
 
   $('toggle-dev-mode')?.addEventListener('change', (e) => {
+    if (!isDevAuthorized()) {
+      e.target.checked = false;
+      showToast('Unlock Developer Mode with your one-time Developer Key first');
+      return;
+    }
     if (e.target.checked && !verifyAdminPin()) {
       e.target.checked = false;
       return;
@@ -2573,6 +3182,29 @@ function bindEvents() {
       logDevPacket('DEV', 'Developer Mode enabled — Matrix/Cybergrid themes, Special Dev FX & Inspector online.');
     }
     showToast(prefs.devMode ? '⚡ Developer Mode active — Dev colors & tools unlocked!' : 'Developer Mode disabled');
+  });
+
+  $('btn-admin-refresh-store')?.addEventListener('click', () => {
+    refreshAdminStoreStats();
+    showToast('Refreshed store metrics');
+  });
+
+  $('btn-admin-create-promo')?.addEventListener('click', async () => {
+    const code = ($('input-admin-promo-code')?.value || '').trim();
+    const planId = $('select-admin-promo-plan')?.value || 'founders';
+    try {
+      const res = await cloudClient.createAdminPromoCode({
+        code,
+        planId,
+        discountPct: 100,
+        maxUses: 25,
+      });
+      if ($('input-admin-promo-code')) $('input-admin-promo-code').value = '';
+      await refreshAdminStoreStats();
+      showToast(`Created 100%-Off VIP Code: ${res.promo?.code}`);
+    } catch (err) {
+      showToast(err.message || 'Sign in as Admin on live app to create promo codes');
+    }
   });
 
   $('btn-save-role-badge')?.addEventListener('click', () => {
@@ -3255,6 +3887,7 @@ function setupDesktopIntegration() {
 // ---------- Boot ----------
 
 function init() {
+  enforceRoleEntitlements();
   soundEngine.setEnabled(prefs.chime);
   soundEngine.setPack(prefs.chimePack || 'lunar');
 
@@ -3285,9 +3918,11 @@ function init() {
   renderMaintenanceAndHistory();
   renderOverlayStudio();
   renderFlexCard();
+  renderAccountAndStoreModal();
   bindEvents();
   setupDesktopIntegration();
   renderAll();
+  cloudClient.init();
 
   if (!PuffcoBleDriver.isSupported()) {
     $('banner-desc-text').innerHTML =

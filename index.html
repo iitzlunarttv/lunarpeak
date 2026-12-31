@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=2.2.0" />
+  <link rel="stylesheet" href="css/styles.css?v=2.3.0" />
 </head>
 <body>
   <div class="app-shell">
@@ -29,7 +29,7 @@
         </div>
         <div class="brand-text">
           <h1 class="brand-title"><span id="header-device-name">LunarPeak</span><span class="creator-crown-pill" id="header-creator-badge" hidden>★ CREATOR</span></h1>
-          <div class="brand-sub" id="header-protocol">Ready to pair • No cloud login</div>
+          <div class="brand-sub" id="header-protocol">Ready to pair • Direct Bluetooth</div>
         </div>
       </div>
 
@@ -41,6 +41,15 @@
           </svg>
           <span id="header-battery-val">--%</span>
         </div>
+
+        <button class="account-pill" id="btn-open-account" type="button" title="Account &amp; Lunar Pass Store" aria-label="Account and Pass Store">
+          <img class="account-pill-avatar" id="header-account-avatar" alt="" hidden />
+          <svg id="header-account-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20 21a8 8 0 0 0-16 0"/>
+            <circle cx="12" cy="8" r="4"/>
+          </svg>
+          <span class="account-pill-label" id="header-account-label">Sign in</span>
+        </button>
 
         <button class="connect-pill" id="btn-open-connect" type="button">
           <span class="status-dot" id="header-status-dot"></span>
@@ -365,6 +374,17 @@
 
       <!-- ==================== TAB 4: STUDIO (ACHIEVEMENTS, CUSTOM EVERYTHING, CREATOR, ADMIN/DEV) ==================== -->
       <section class="view-panel" id="view-studio" aria-label="LunarPeak Studio, Achievements, Creator and Admin/Dev Tools">
+        <div class="card studio-account-strip">
+          <div class="studio-account-info">
+            <div class="setting-title" id="studio-account-title">Account &amp; Lunar Pass Store</div>
+            <div class="setting-desc" id="studio-account-sub">Sign in to sync your Vault, unlock Passes, or claim owner keys</div>
+          </div>
+          <div style="display:flex; gap:6px; flex-shrink:0;">
+            <button class="btn btn-secondary btn-sm" id="btn-studio-sync" type="button">Sync</button>
+            <button class="btn btn-primary btn-sm" id="btn-studio-open-store" type="button">Passes</button>
+          </div>
+        </div>
+
         <div class="card" style="padding:10px 10px;">
           <div class="segmented studio-segmented-4" role="tablist">
             <button type="button" class="active" id="subtab-studio-ach" data-studio="achievements">Trophies</button>
@@ -612,28 +632,45 @@
         <div id="studio-panel-admin" hidden>
           <div class="card">
             <div class="card-header">
-              <h2 class="card-title">Role Access &amp; Exclusive Perks</h2>
+              <h2 class="card-title">Role Access &amp; Developer Key</h2>
               <span class="creator-crown-pill role-admin" id="admin-role-status-pill">STANDARD</span>
             </div>
 
-            <div class="setting-row" style="padding-top:4px;">
+            <div class="setting-row" style="flex-direction:column; align-items:stretch; padding-top:4px;">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <div class="setting-title">Developer Key Unlock (⚡ DEV)</div>
+                <span class="card-meta mono" id="dev-key-lock-badge">LOCKED</span>
+              </div>
+              <div class="setting-desc" id="dev-key-status-desc">
+                Randomly generated once when the developer signs in. Enter your Developer Key to unlock Developer Mode, Matrix/Chroma colors &amp; BLE Inspector.
+              </div>
+              <div class="input-inline" style="margin-top:8px;" id="dev-key-input-row">
+                <input type="text" class="text-input mono" id="input-dev-key-unlock" maxlength="36" placeholder="LPK-DEV-XXXX-XXXX-XXXX-XXXX" autocomplete="off" />
+                <button class="btn btn-primary btn-sm" id="btn-activate-dev-key" type="button">Unlock</button>
+              </div>
+            </div>
+
+            <div class="setting-row">
               <div>
                 <div class="setting-title">Admin Mode (🛡 ADMIN)</div>
-                <div class="setting-desc">Unlocks 4 Admin Special Colors, Admin Sovereign theme, custom badge, extended temp limits &amp; trophy manager</div>
+                <div class="setting-desc" id="admin-mode-desc">Unlocks 4 Admin Special Colors, Sovereign theme, extended temp limits, promo generator &amp; trophy manager</div>
               </div>
-              <label class="switch">
-                <input type="checkbox" id="toggle-admin-mode" />
-                <span class="switch-track"></span>
-              </label>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <button class="btn btn-secondary btn-sm" id="btn-admin-signin-prompt" type="button">Sign in</button>
+                <label class="switch">
+                  <input type="checkbox" id="toggle-admin-mode" disabled />
+                  <span class="switch-track"></span>
+                </label>
+              </div>
             </div>
 
             <div class="setting-row">
               <div>
                 <div class="setting-title">Developer Mode (⚡ DEV)</div>
-                <div class="setting-desc">Unlocks 4 Dev Special Colors (Matrix/Chroma), Dev Matrix &amp; Cybergrid themes, Live Telemetry HUD &amp; BLE Inspector</div>
+                <div class="setting-desc">Requires verified Developer Key — unlocks 4 Dev Special Colors, Matrix &amp; Cybergrid themes, Live Telemetry HUD &amp; BLE Inspector</div>
               </div>
               <label class="switch">
-                <input type="checkbox" id="toggle-dev-mode" />
+                <input type="checkbox" id="toggle-dev-mode" disabled />
                 <span class="switch-track"></span>
               </label>
             </div>
@@ -648,8 +685,8 @@
             </div>
 
             <div class="setting-row" style="flex-direction:column; align-items:stretch;">
-              <div class="setting-title">Optional Access Passcode Lock</div>
-              <div class="setting-desc" id="admin-pin-status">Unlocked (Owner Mode) — set a PIN to guard Admin/Dev toggles on shared devices</div>
+              <div class="setting-title">Optional Local PIN Guard</div>
+              <div class="setting-desc" id="admin-pin-status">Set an extra PIN to guard active Admin/Dev toggles on shared devices</div>
               <div class="input-inline" style="margin-top:6px;">
                 <input type="password" class="text-input mono" id="input-admin-pin" maxlength="12" placeholder="Set or clear PIN (blank = remove)" />
                 <button class="btn btn-secondary btn-sm" id="btn-set-admin-pin" type="button">Save PIN</button>
@@ -659,12 +696,12 @@
 
           <div class="card" id="admin-controls-card">
             <div class="card-header">
-              <h2 class="card-title">Admin Options &amp; Overrides</h2>
+              <h2 class="card-title">Admin Options &amp; Pass Store Console</h2>
               <span class="creator-crown-pill role-admin">🛡 ADMIN</span>
             </div>
 
             <div class="role-locked-note" id="admin-locked-note">
-              Turn on <strong>Admin Mode</strong> or <strong>Developer Mode</strong> above to unlock Admin controls, special Admin colors, and trophy management.
+              Sign in with your Admin account (or unlock with your Developer Key) and enable <strong>Admin Mode</strong> above to access Admin overrides and VIP Promo Codes.
             </div>
 
             <div id="admin-controls-body" hidden>
@@ -710,6 +747,34 @@
               </div>
 
               <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border-subtle);">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+                  <div class="setting-title">Store Orders &amp; VIP Promo Codes</div>
+                  <button class="btn btn-ghost btn-sm" id="btn-admin-refresh-store" type="button">Refresh</button>
+                </div>
+                <div class="metrics-grid" style="margin-bottom:10px;">
+                  <div class="metric-box">
+                    <div class="metric-label">Paid Orders</div>
+                    <div class="metric-value" id="admin-paid-orders">0</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">Store Revenue</div>
+                    <div class="metric-value" id="admin-revenue-total">$0.00</div>
+                  </div>
+                </div>
+                <div class="checkout-grid-2" style="margin-bottom:8px;">
+                  <input type="text" class="text-input mono" id="input-admin-promo-code" maxlength="20" placeholder="CODE (e.g. LUNARVIP)" />
+                  <select class="select-input" id="select-admin-promo-plan">
+                    <option value="founders">Founders Pass (100% Off)</option>
+                    <option value="creator">Creator Pass (100% Off)</option>
+                    <option value="pro">Pro Pass (100% Off)</option>
+                    <option value="all">Any Pass (100% Off)</option>
+                  </select>
+                </div>
+                <button class="btn btn-secondary btn-block btn-sm" id="btn-admin-create-promo" type="button">Create 100%-Off VIP Code</button>
+                <div class="saved-moods-list" id="admin-promo-list"></div>
+              </div>
+
+              <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border-subtle);">
                 <div class="setting-title">Full App State Backup (Admin Transfer)</div>
                 <div class="admin-action-grid">
                   <button class="btn btn-secondary btn-sm" id="btn-admin-export-all" type="button">Export Full Backup</button>
@@ -727,7 +792,7 @@
             </div>
 
             <div class="role-locked-note" id="dev-locked-note">
-              Turn on <strong>Developer Mode</strong> above to access the Live Telemetry HUD, Dev Special Colors (Matrix/Chroma), Simulator Injectors, and Raw BLE State Inspector.
+              Unlock with your one-time <strong>Developer Key</strong> and enable <strong>Developer Mode</strong> above to access the Live Telemetry HUD, Dev Special Colors, Simulator Injectors, and Raw BLE Inspector.
             </div>
 
             <div id="dev-controls-body" hidden>
@@ -1143,8 +1208,131 @@
     </div>
   </div>
 
+  <!-- ==================== ACCOUNT & LUNAR PASS STORE MODAL ==================== -->
+  <div class="modal-backdrop" id="modal-account" role="dialog" aria-modal="true" aria-labelledby="modal-account-title">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 class="modal-title" id="modal-account-title">Account &amp; Lunar Pass Store</h2>
+        <button class="icon-btn" type="button" data-close="modal-account" aria-label="Close">✕</button>
+      </div>
+
+      <!-- Signed-out view -->
+      <div id="account-signed-out">
+        <p class="banner-desc" style="margin-bottom:12px;">
+          Sign in to sync your Profile Vault, Achievements, Custom Colors, and Lunar Passes across your devices.
+        </p>
+        <button class="btn btn-primary btn-block" id="btn-google-signin" type="button">
+          Sign in with Google
+        </button>
+        <div id="auth-browser-fallback" hidden style="margin-top:10px;">
+          <a id="link-open-browser-signin" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-block btn-sm">
+            Open in Browser to Sign In
+          </a>
+        </div>
+      </div>
+
+      <!-- Signed-in view -->
+      <div id="account-signed-in" hidden>
+        <div class="account-hero-box">
+          <img class="account-avatar-lg" id="account-avatar" alt="" hidden />
+          <div style="min-width:0; flex:1;">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <strong id="account-name" style="font-size:15px;">Lunar Member</strong>
+              <span class="creator-crown-pill" id="account-tier-pill">FREE</span>
+            </div>
+            <div class="setting-desc" id="account-email" style="overflow:hidden;text-overflow:ellipsis;">—</div>
+            <div class="setting-desc mono" id="account-devkey-note" hidden style="margin-top:3px;color:var(--accent);"></div>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+          <button class="btn btn-primary btn-sm" id="btn-sync-cloud-now" type="button">Sync Profile &amp; Vault</button>
+          <button class="btn btn-ghost btn-sm" id="btn-google-signout" type="button">Sign Out</button>
+        </div>
+      </div>
+
+      <!-- Lunar Pass Store -->
+      <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border-subtle);">
+        <div class="card-header" style="margin-bottom:4px;">
+          <h3 class="card-title">Lunar Pass Store</h3>
+          <span class="card-meta" id="store-gateway-badge">Instant Unlock</span>
+        </div>
+        <p class="banner-desc" style="font-size:12px;">
+          One-time lifetime passes — no recurring subscription required.
+        </p>
+        <div class="store-plans-grid" id="store-plans-list"></div>
+
+        <!-- Interactive Checkout Sheet -->
+        <form class="checkout-sheet" id="checkout-sheet" hidden>
+          <div class="store-plan-head">
+            <strong id="checkout-plan-name">Lunar Pro Pass</strong>
+            <span class="store-plan-price" id="checkout-plan-price">$4.99</span>
+          </div>
+          <input type="hidden" id="checkout-plan-id" value="pro" />
+
+          <div class="segmented" role="tablist">
+            <button type="button" class="active" data-pay-method="card">Card</button>
+            <button type="button" data-pay-method="apple_pay">Apple Pay</button>
+            <button type="button" data-pay-method="google_pay">Google Pay</button>
+          </div>
+
+          <div id="checkout-card-fields">
+            <input type="text" class="text-input" id="checkout-card-name" maxlength="60" placeholder="Cardholder Name" style="margin-bottom:8px;" />
+            <input type="text" class="text-input mono" id="checkout-card-num" maxlength="24" placeholder="4242 •••• •••• 4242" style="margin-bottom:8px;" />
+            <div class="checkout-grid-2">
+              <input type="text" class="text-input mono" id="checkout-card-exp" maxlength="7" placeholder="MM / YY" />
+              <input type="text" class="text-input mono" id="checkout-card-cvc" maxlength="4" placeholder="CVC" />
+            </div>
+          </div>
+
+          <div>
+            <input type="text" class="text-input mono" id="input-checkout-promo" maxlength="24" placeholder="Promo or VIP Code (optional)" />
+          </div>
+
+          <div class="checkout-grid-2">
+            <button class="btn btn-ghost btn-sm" id="btn-cancel-checkout" type="button">Cancel</button>
+            <button class="btn btn-primary btn-sm" id="btn-submit-checkout" type="submit">Pay &amp; Unlock</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Verified Order Receipts -->
+      <div id="account-orders-section" hidden style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border-subtle);">
+        <div class="card-header" style="margin-bottom:8px;">
+          <h3 class="card-title">Receipts &amp; Passes</h3>
+          <span class="card-meta" id="account-orders-count">0 orders</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:6px;" id="account-orders-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ONE-TIME DEVELOPER KEY VAULT MODAL ==================== -->
+  <div class="modal-backdrop" id="modal-onetime-devkey" role="dialog" aria-modal="true" aria-labelledby="modal-devkey-title">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 class="modal-title" id="modal-devkey-title">⚡ Your One-Time Developer Key</h2>
+      </div>
+      <p class="banner-desc">
+        This random Developer Key was generated <strong>once</strong> for your developer login. Copy or download it now — only its cryptographic hash is stored, so it will <strong>never be shown again</strong>.
+      </p>
+      <div class="devkey-vault-box" id="onetime-devkey-value">LPK-DEV-XXXX-XXXX-XXXX-XXXX</div>
+      <div class="checkout-grid-2" style="margin-bottom:8px;">
+        <button class="btn btn-secondary btn-sm" id="btn-copy-onetime-key" type="button">Copy Key</button>
+        <button class="btn btn-secondary btn-sm" id="btn-download-onetime-key" type="button">Download .txt</button>
+      </div>
+      <button class="btn btn-primary btn-block btn-sm" id="btn-activate-onetime-key" type="button" style="margin-bottom:12px;">
+        Copy &amp; Activate Developer Mode Now
+      </button>
+      <label class="mac-scan-toggle" style="margin-bottom:12px; display:flex; align-items:center; gap:8px;">
+        <input type="checkbox" id="chk-saved-onetime-key" />
+        <span>I saved my one-time Developer Key</span>
+      </label>
+      <button class="btn btn-secondary btn-block" id="btn-close-onetime-key" type="button" disabled>Done</button>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=2.1.0"></script>
+  <script type="module" src="js/app.js?v=2.3.0"></script>
 </body>
 </html>

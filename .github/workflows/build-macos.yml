@@ -21,8 +21,10 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install Node dependencies
-        run: npm install --no-audit --no-fund
+      - name: Install Node dependencies & bundle client SDK
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
 
       - name: Compile Universal Native macOS CoreBluetooth Helper (arm64 + x86_64)
         run: |

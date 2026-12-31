@@ -2478,4 +2478,187 @@ body.dev-grid-debug .metric-box {
   outline: 1px dashed rgba(0, 255, 136, 0.45);
 }
 
+/* ==========================================================================
+   v2.3.0 — Accounts, One-Time Developer Key Vault & Lunar Pass Store
+   ========================================================================== */
+
+.account-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.account-pill:hover {
+  border-color: var(--accent);
+}
+
+.account-pill.signed-in {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.account-pill-avatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+@media (max-width: 430px) {
+  .account-pill {
+    width: 36px;
+    padding: 0;
+  }
+  .account-pill-label {
+    display: none;
+  }
+}
+
+.studio-account-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.studio-account-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.account-hero-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 12px;
+}
+
+.account-avatar-lg {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--accent-soft);
+  border: 1.5px solid var(--accent);
+  flex-shrink: 0;
+}
+
+.store-plans-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.store-plan-card {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.store-plan-card.owned {
+  border-color: var(--status-ok);
+  background: linear-gradient(135deg, var(--bg-elevated), rgba(16, 185, 129, 0.10));
+}
+
+.store-plan-card.featured {
+  border-color: var(--accent);
+  background: linear-gradient(135deg, var(--bg-elevated), var(--accent-soft));
+}
+
+.store-plan-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.store-plan-title {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.store-plan-price {
+  font-family: var(--font-mono);
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.store-plan-features {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.checkout-sheet {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-recessed);
+  border: 1.5px solid var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.checkout-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.devkey-vault-box {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-align: center;
+  padding: 14px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(0, 255, 136, 0.09);
+  border: 1.5px solid #00ff88;
+  color: #00ff88;
+  word-break: break-all;
+  user-select: all;
+  margin: 12px 0;
+}
+
+.receipt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  font-size: 12px;
+}
+
+
 

@@ -1,0 +1,326 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// 1. Collection userProfiles (ID: {userId} == request.auth.uid)
+//    fields: ownerId: string (required, immutable, 1..128), displayName: string (required, 1..60),
+//            creatorHandle: string (required, 0..32), theme: string (required, 1..32, ^[a-z0-9_-]+$),
+//            specialFxId: string (required, 0..40), syncPayload: string (required, 2..50000),
+//            createdAt: timestamp (required, immutable, == request.time on create),
+//            updatedAt: timestamp (required, == request.time)
+// 2. Collection storePlans (ID: {planId})
+//    fields: planId: string (1..40), name: string (1..60), badge: string (0..24),
+//            priceCents: int (0..100000), currency: string (1..8), tagline: string (0..140),
+//            features: list (1..10), tierRank: int (1..10), active: bool
+// 3. Collection userEntitlements (ID: {userId} == request.auth.uid)
+//    fields: ownerId: string (1..128), email: string (0..200), tier: string (1..24),
+//            isAdmin: bool, devKeyIssued: bool, devKeyIssuedAt: string (0..40),
+//            devKeyHint: string (0..40), devUnlocked: bool, devUnlockedAt: string (0..40),
+//            purchasedPlans: list (0..20), updatedAt: string (1..40)
+// 4. Collection orders (ID: {orderId})
+//    fields: orderId: string (1..64), ownerId: string (1..128), email: string (0..200),
+//            planId: string (1..40), planName: string (1..60), amountCents: int (0..100000),
+//            currency: string (1..8), status: string (1..24), paymentMode: string (1..32),
+//            receiptNumber: string (1..40), createdAt: string (1..40)
+// 5. Collection developerKeys (ID: {userId}) — server-only salted SHA-256 Developer Key hash vault
+// 6. Collection promoCodes (ID: {codeId}) — server-only Admin VIP promo codes
+//
+// Access Matrix:
+// - userProfiles/{userId}: get/delete: owner (isOwner(userId)); list: none;
+//   create: owner (ownerId == userId == request.auth.uid, createdAt == request.time);
+//   update: owner -> mutable [displayName, creatorHandle, theme, specialFxId, syncPayload, updatedAt], immutable [ownerId, createdAt]
+// - storePlans/{planId}: get/list: any authenticated user; create/update/delete: server only (Admin SDK)
+// - userEntitlements/{userId}: get: owner (isOwner(userId)); list: none; create/update/delete: server only (Admin SDK)
+// - orders/{orderId}: get/list: owner (resource.data.ownerId == request.auth.uid); create/update/delete: server only (Admin SDK)
+// - developerKeys/{userId}: get/list/create/update/delete: server only (Admin SDK)
+// - promoCodes/{codeId}: get/list/create/update/delete: server only (Admin SDK)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidUserProfile(data) {
+      let allowed = [
+        'ownerId',
+        'displayName',
+        'creatorHandle',
+        'theme',
+        'specialFxId',
+        'syncPayload',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasRequiredFields(data, allowed)
+        && hasOnlyAllowedFields(data, allowed)
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 60
+        && data.creatorHandle is string
+        && data.creatorHandle.size() <= 32
+        && data.theme is string
+        && data.theme.size() >= 1
+        && data.theme.size() <= 32
+        && data.theme.matches("^[a-z0-9_-]+$")
+        && data.specialFxId is string
+        && data.specialFxId.size() <= 40
+        && data.syncPayload is string
+        && data.syncPayload.size() >= 2
+        && data.syncPayload.size() <= 50000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidStorePlan(data) {
+      let allowed = [
+        'planId',
+        'name',
+        'badge',
+        'priceCents',
+        'currency',
+        'tagline',
+        'features',
+        'tierRank',
+        'active'
+      ];
+      return hasRequiredFields(data, allowed)
+        && hasOnlyAllowedFields(data, allowed)
+        && data.planId is string
+        && data.planId.size() >= 1
+        && data.planId.size() <= 40
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 60
+        && data.badge is string
+        && data.badge.size() <= 24
+        && data.priceCents is int
+        && data.priceCents >= 0
+        && data.priceCents <= 100000
+        && data.currency is string
+        && data.currency.size() >= 1
+        && data.currency.size() <= 8
+        && data.tagline is string
+        && data.tagline.size() <= 140
+        && data.features is list
+        && data.features.size() >= 1
+        && data.features.size() <= 10
+        && data.tierRank is int
+        && data.tierRank >= 1
+        && data.tierRank <= 10
+        && data.active is bool;
+    }
+
+    function isValidUserEntitlement(data) {
+      let allowed = [
+        'ownerId',
+        'email',
+        'tier',
+        'isAdmin',
+        'devKeyIssued',
+        'devKeyIssuedAt',
+        'devKeyHint',
+        'devUnlocked',
+        'devUnlockedAt',
+        'purchasedPlans',
+        'updatedAt'
+      ];
+      return hasRequiredFields(data, allowed)
+        && hasOnlyAllowedFields(data, allowed)
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.email is string
+        && data.email.size() <= 200
+        && data.tier is string
+        && data.tier.size() >= 1
+        && data.tier.size() <= 24
+        && data.isAdmin is bool
+        && data.devKeyIssued is bool
+        && data.devKeyIssuedAt is string
+        && data.devKeyIssuedAt.size() <= 40
+        && data.devKeyHint is string
+        && data.devKeyHint.size() <= 40
+        && data.devUnlocked is bool
+        && data.devUnlockedAt is string
+        && data.devUnlockedAt.size() <= 40
+        && data.purchasedPlans is list
+        && data.purchasedPlans.size() <= 20
+        && data.updatedAt is string
+        && data.updatedAt.size() <= 40;
+    }
+
+    function isValidOrder(data) {
+      let allowed = [
+        'orderId',
+        'ownerId',
+        'email',
+        'planId',
+        'planName',
+        'amountCents',
+        'currency',
+        'status',
+        'paymentMode',
+        'receiptNumber',
+        'createdAt'
+      ];
+      return hasRequiredFields(data, allowed)
+        && hasOnlyAllowedFields(data, allowed)
+        && data.orderId is string
+        && data.orderId.size() >= 1
+        && data.orderId.size() <= 64
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.email is string
+        && data.email.size() <= 200
+        && data.planId is string
+        && data.planId.size() >= 1
+        && data.planId.size() <= 40
+        && data.planName is string
+        && data.planName.size() >= 1
+        && data.planName.size() <= 60
+        && data.amountCents is int
+        && data.amountCents >= 0
+        && data.amountCents <= 100000
+        && data.currency is string
+        && data.currency.size() >= 1
+        && data.currency.size() <= 8
+        && data.status is string
+        && data.status.size() >= 1
+        && data.status.size() <= 24
+        && data.paymentMode is string
+        && data.paymentMode.size() >= 1
+        && data.paymentMode.size() <= 32
+        && data.receiptNumber is string
+        && data.receiptNumber.size() >= 1
+        && data.receiptNumber.size() <= 40
+        && data.createdAt is string
+        && data.createdAt.size() <= 40;
+    }
+
+    function isValidDeveloperKeyVault(data) {
+      let allowed = [
+        'ownerId',
+        'email',
+        'keySalt',
+        'keySha256',
+        'lookupTag',
+        'keyHint',
+        'issuedAt',
+        'activated'
+      ];
+      return hasRequiredFields(data, allowed)
+        && hasOnlyAllowedFields(data, allowed)
+        && data.ownerId is string
+        && data.ownerId.size() <= 128
+        && data.email is string
+        && data.email.size() <= 200
+        && data.keySalt is string
+        && data.keySalt.size() <= 64
+        && data.keySha256 is string
+        && data.keySha256.size() <= 128
+        && data.lookupTag is string
+        && data.lookupTag.size() <= 64
+        && data.keyHint is string
+        && data.keyHint.size() <= 40
+        && data.issuedAt is string
+        && data.issuedAt.size() <= 40
+        && data.activated is bool;
+    }
+
+    function isValidPromoCode(data) {
+      let allowed = [
+        'code',
+        'planId',
+        'discountPct',
+        'maxUses',
+        'usedCount',
+        'createdBy',
+        'createdAt'
+      ];
+      return hasRequiredFields(data, allowed)
+        && hasOnlyAllowedFields(data, allowed)
+        && data.code is string
+        && data.code.size() >= 1
+        && data.code.size() <= 32
+        && data.planId is string
+        && data.planId.size() <= 40
+        && data.discountPct is int
+        && data.discountPct >= 1
+        && data.discountPct <= 100
+        && data.maxUses is int
+        && data.maxUses >= 1
+        && data.usedCount is int
+        && data.usedCount >= 0
+        && data.createdBy is string
+        && data.createdBy.size() <= 128
+        && data.createdAt is string
+        && data.createdAt.size() <= 40;
+    }
+
+    match /userProfiles/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && request.resource.data.ownerId == userId
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && isValidUserProfile(request.resource.data);
+      allow update: if isOwner(userId)
+        && isValidUserProfile(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
+      allow delete: if isOwner(userId);
+    }
+
+    match /storePlans/{planId} {
+      allow get, list: if isAuthenticated();
+      allow create, update: if false && isValidStorePlan(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /userEntitlements/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create, update: if false && isValidUserEntitlement(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /orders/{orderId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create, update: if false && isValidOrder(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /developerKeys/{userId} {
+      allow get, list: if false;
+      allow create, update: if false && isValidDeveloperKeyVault(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /promoCodes/{codeId} {
+      allow get, list: if false;
+      allow create, update: if false && isValidPromoCode(request.resource.data);
+      allow delete: if false;
+    }
+  }
+}

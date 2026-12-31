@@ -1,18 +1,28 @@
 {
   "name": "lunarpeak",
   "productName": "LunarPeak",
-  "version": "2.2.0",
-  "description": "Fast, offline-first macOS & iOS native CoreBluetooth controller for Puffco Peak Pro, 3DXL, and New Proxy.",
+  "version": "2.3.0",
+  "description": "LunarPeak — Puffco Peak Pro, 3DXL, and New Proxy controller with Cloud Accounts, Pass Store, and Creator/Developer Suites.",
   "main": "electron/main.js",
   "author": "iitzlunarttv",
   "license": "MIT",
   "scripts": {
-    "start": "electron .",
-    "build:mac": "electron-builder --mac dmg zip --arm64 --x64 --publish never"
+    "build": "node scripts/bundle-firebase.mjs",
+    "start": "node server.js",
+    "desktop": "electron .",
+    "build:mac": "npm run build && electron-builder --mac dmg zip --arm64 --x64 --publish never"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "firebase": "^11.3.1",
+    "firebase-admin": "^13.1.0"
   },
   "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "0.0.2",
     "electron": "^45.8.2",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.25.0",
+    "eslint": "^9.0.0"
   },
   "build": {
     "appId": "com.iitzlunarttv.lunarpeak",
@@ -34,6 +44,7 @@
       "favicon.svg",
       "manifest.webmanifest",
       "sw.js",
+      "firebase-applet-config.json",
       "css/**/*",
       "js/**/*",
       "electron/**/*",

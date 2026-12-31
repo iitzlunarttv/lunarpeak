@@ -1,6 +1,13 @@
 node_modules/
+.env
+.env.*
 dist/
 build/icon.iconset/
 build/icon.icns
+build/lunar-ble-helper
+ios/LunarPeak/Web/
+ios/LunarPeak/LunarPeak.xcodeproj/
+ios/LunarPeak/build/
+ios/LunarPeak/Payload/
 .DS_Store
 *.log
