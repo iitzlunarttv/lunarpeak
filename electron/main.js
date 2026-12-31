@@ -169,6 +169,11 @@ function buildAppMenu() {
           click: () => sendAction('open-connect'),
         },
         {
+          label: 'Account & Lunar Pass Store…',
+          accelerator: 'CmdOrCtrl+Shift+A',
+          click: () => sendAction('open-account'),
+        },
+        {
           label: 'Start / Stop Heat Cycle',
           accelerator: 'CmdOrCtrl+Shift+H',
           click: () => sendAction('toggle-heat'),
@@ -222,12 +227,12 @@ function buildAppMenu() {
       label: 'Help',
       submenu: [
         {
-          label: 'LunarPeak on GitHub',
-          click: () => shell.openExternal('https://github.com/iitzlunarttv/lunarpeak'),
+          label: 'Open LunarPeak Studio Cloud',
+          click: () => shell.openExternal('https://lunarpeak-studio.cloud.run'),
         },
         {
-          label: 'Open iOS Web Version',
-          click: () => shell.openExternal('https://iitzlunarttv.github.io/lunarpeak/'),
+          label: 'LunarPeak on GitHub',
+          click: () => shell.openExternal('https://github.com/iitzlunarttv/lunarpeak'),
         },
       ],
     },
@@ -348,6 +353,23 @@ ipcMain.on('open-overlay-preview', (_event, url) => {
 ipcMain.on('open-bt-settings', () => {
   if (process.platform === 'darwin') {
     shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth').catch(() => {});
+  }
+});
+
+ipcMain.on('open-external-url', (_event, url) => {
+  if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
+    shell.openExternal(url).catch(() => {});
+  }
+});
+
+ipcMain.on('focus-app-window', () => {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  }
+  if (typeof app.focus === 'function') {
+    try { app.focus({ steal: true }); } catch {}
   }
 });
 

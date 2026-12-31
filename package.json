@@ -1,7 +1,7 @@
 {
   "name": "lunarpeak",
   "productName": "LunarPeak",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "LunarPeak — Puffco Peak Pro, 3DXL, and New Proxy controller with Cloud Accounts, Pass Store, and Creator/Developer Suites.",
   "main": "electron/main.js",
   "author": "iitzlunarttv",

@@ -1,6 +1,7 @@
 // LunarPeak Cloud Accounts, One-Time Developer Key Client & Lunar Pass Store Engine
 // Uses bundled Firebase Web SDK (js/vendor/firebase-sdk.js) with Google Sign-In,
-// scoped onAuthStateChanged Firestore listeners, and structured FirestoreErrorInfo diagnostics.
+// native macOS/iOS OAuth credential handoff (signInWithCredential), scoped onAuthStateChanged
+// Firestore listeners, and structured FirestoreErrorInfo diagnostics.
 
 import {
   GoogleAuthProvider,
@@ -16,6 +17,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  signInWithCredential,
   signInWithPopup,
   signOut,
   where,
@@ -33,21 +35,30 @@ export const FIREBASE_CONFIG = {
   firestoreDatabaseId: 'lunarpeak-db',
 };
 
-// When running on GitHub Pages or inside the iOS .ipa / macOS .dmg loopback shell,
-// point API calls to the deployed Cloud Run service URL (updated once live).
-const CONFIGURED_CLOUD_ORIGIN = 'https://lunarpeak-542169467729.us-west2.run.app';
+// Live deployed Cloud Run custom URL for native macOS .dmg, iOS .ipa, and GitHub Pages clients
+export const CONFIGURED_CLOUD_ORIGIN = 'https://lunarpeak-studio.cloud.run';
+
+export function isNativeAppShell() {
+  return Boolean(window.lunarDesktop?.isElectron || window.lunarNativeBle);
+}
+
+export function isGithubPagesHost() {
+  return /\.github\.io$/i.test(window.location.hostname);
+}
+
+export function isNativeOrCrossOriginHandoffNeeded() {
+  return isNativeAppShell() || isGithubPagesHost();
+}
 
 export function resolveApiBase() {
-  const isNativeLoopback = Boolean(window.lunarDesktop?.isElectron || window.lunarNativeBle);
-  const isGithubPages = /\.github\.io$/i.test(window.location.hostname);
-  if (isNativeLoopback || isGithubPages) {
+  if (isNativeOrCrossOriginHandoffNeeded()) {
     return CONFIGURED_CLOUD_ORIGIN;
   }
   return '';
 }
 
 export function isEmbeddedOrNativeWebview() {
-  if (window.lunarDesktop?.isElectron || window.lunarNativeBle) return true;
+  if (isNativeAppShell()) return true;
   try {
     return window.self !== window.top;
   } catch {
@@ -56,24 +67,51 @@ export function isEmbeddedOrNativeWebview() {
 }
 
 export function getStandaloneSignInUrl() {
-  const isNativeLoopback = Boolean(window.lunarDesktop?.isElectron || window.lunarNativeBle);
-  const isGithubPages = /\.github\.io$/i.test(window.location.hostname);
-  if (isNativeLoopback || isGithubPages) return CONFIGURED_CLOUD_ORIGIN;
+  if (isNativeOrCrossOriginHandoffNeeded()) return CONFIGURED_CLOUD_ORIGIN;
   const u = new URL(window.location.href);
   if (u.hostname === '127.0.0.1') u.hostname = 'localhost';
   return u.toString();
 }
 
+export function getPendingHandoffIdFromUrl() {
+  const raw = new URLSearchParams(window.location.search).get('app_handoff') || '';
+  const clean = raw.trim().toLowerCase();
+  return /^[a-f0-9]{24,64}$/.test(clean) ? clean : '';
+}
+
+export function openExternalOrAuthUrl(url) {
+  if (typeof window.lunarNativeBle?.openAuthUrl === 'function') {
+    window.lunarNativeBle.openAuthUrl(url);
+    return null;
+  }
+  if (typeof window.lunarDesktop?.openExternal === 'function') {
+    window.lunarDesktop.openExternal(url);
+    return null;
+  }
+  return window.open(url, 'lunarpeak_auth', 'width=500,height=660,noopener=no');
+}
+
 // Normalize 127.0.0.1 -> localhost in standard desktop browsers so Firebase Auth popups succeed
 export function enforceLocalhostRedirectGuard() {
-  const isNativeLoopback = Boolean(window.lunarDesktop?.isElectron || window.lunarNativeBle);
-  if (!isNativeLoopback && window.location.hostname === '127.0.0.1') {
+  if (!isNativeAppShell() && window.location.hostname === '127.0.0.1') {
     const standaloneUrl = new URL(window.location.href);
     standaloneUrl.hostname = 'localhost';
     window.location.replace(standaloneUrl.toString());
     return true;
   }
   return false;
+}
+
+function randomHexBytes(byteCount) {
+  const buf = new Uint8Array(byteCount);
+  crypto.getRandomValues(buf);
+  return Array.from(buf, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function sha256Hex(str) {
+  const bytes = new TextEncoder().encode(str);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 export const OperationType = Object.freeze({
@@ -137,10 +175,11 @@ async function apiFetch(pathname, { method = 'GET', body = null, authRequired = 
 }
 
 export class LunarCloudClient {
-  constructor({ onUpdate, onOneTimeDevKey, onAuthFallbackNeeded, onCloudProfileLoaded }) {
+  constructor({ onUpdate, onOneTimeDevKey, onAuthFallbackNeeded, onHandoffStatus, onCloudProfileLoaded }) {
     this.onUpdate = onUpdate || (() => {});
     this.onOneTimeDevKey = onOneTimeDevKey || (() => {});
     this.onAuthFallbackNeeded = onAuthFallbackNeeded || (() => {});
+    this.onHandoffStatus = onHandoffStatus || (() => {});
     this.onCloudProfileLoaded = onCloudProfileLoaded || (() => {});
 
     this.user = null;
@@ -158,6 +197,7 @@ export class LunarCloudClient {
     this.stripeConfigured = false;
     this._unsubs = [];
     this._bootstrappedUid = null;
+    this._activeHandoffCancel = null;
   }
 
   init() {
@@ -183,8 +223,11 @@ export class LunarCloudClient {
         return;
       }
 
-      // Connectivity & entitlement bootstrap on backend (mints one-time Developer Key once for owner!)
-      if (this._bootstrappedUid !== user.uid) {
+      // Skip consuming one-time Developer Key inside a temporary ?app_handoff= browser tab
+      // so the key is minted and revealed directly inside the native macOS/iOS app upon handoff!
+      const isTemporaryHandoffTab = Boolean(getPendingHandoffIdFromUrl());
+
+      if (!isTemporaryHandoffTab && this._bootstrappedUid !== user.uid) {
         this._bootstrappedUid = user.uid;
         try {
           const boot = await apiFetch('/api/account/bootstrap', {
@@ -318,12 +361,133 @@ export class LunarCloudClient {
     return data;
   }
 
+  cancelPendingHandoff() {
+    if (this._activeHandoffCancel) {
+      this._activeHandoffCancel();
+      this._activeHandoffCancel = null;
+    }
+    try {
+      window.lunarNativeBle?.closeAuthSheet?.();
+    } catch {}
+    this.onHandoffStatus({ state: 'idle' });
+  }
+
+  async _signInViaOAuthHandoff() {
+    this.cancelPendingHandoff();
+
+    const handoffId = randomHexBytes(16);
+    const secret = randomHexBytes(32);
+    const secretSha256 = await sha256Hex(secret);
+
+    await apiFetch('/api/auth/handoff/start', {
+      method: 'POST',
+      body: { handoffId, secretSha256 },
+    });
+
+    const handoffUrl = `${CONFIGURED_CLOUD_ORIGIN}/?app_handoff=${handoffId}`;
+    const popupWin = openExternalOrAuthUrl(handoffUrl);
+    this.onHandoffStatus({ state: 'waiting', url: handoffUrl });
+
+    return new Promise((resolve, reject) => {
+      let cancelled = false;
+      let timer = null;
+      const deadline = Date.now() + 5 * 60_000;
+
+      const cleanup = () => {
+        cancelled = true;
+        if (timer) clearTimeout(timer);
+        if (this._activeHandoffCancel === cancelFn) {
+          this._activeHandoffCancel = null;
+        }
+      };
+
+      const cancelFn = () => {
+        cleanup();
+        this.onHandoffStatus({ state: 'idle' });
+        const err = new Error('Sign-in cancelled');
+        err.code = 'auth/popup-closed-by-user';
+        reject(err);
+      };
+
+      this._activeHandoffCancel = cancelFn;
+
+      const pollOnce = async () => {
+        if (cancelled) return;
+        if (Date.now() > deadline) {
+          cleanup();
+          this.onHandoffStatus({ state: 'idle' });
+          reject(new Error('Sign-in timed out — tap Sign in with Google to try again.'));
+          return;
+        }
+
+        try {
+          const res = await apiFetch('/api/auth/handoff/poll', {
+            method: 'POST',
+            body: { handoffId, secret },
+          });
+
+          if (cancelled) return;
+
+          if (res.status === 'completed') {
+            cleanup();
+            try { popupWin?.close?.(); } catch {}
+            try { window.lunarNativeBle?.closeAuthSheet?.(); } catch {}
+            try { window.lunarDesktop?.focusApp?.(); } catch {}
+
+            const googleCred = GoogleAuthProvider.credential(
+              res.googleIdToken || null,
+              res.googleAccessToken || null
+            );
+            const userCred = await signInWithCredential(auth, googleCred);
+            this.onHandoffStatus({ state: 'done' });
+            resolve(userCred.user);
+            return;
+          }
+        } catch (err) {
+          if (cancelled) return;
+          const msg = String(err?.message || '');
+          if (msg.includes('expired') || msg.includes('not found') || msg.includes('Invalid handoff')) {
+            cleanup();
+            this.onHandoffStatus({ state: 'idle' });
+            reject(err);
+            return;
+          }
+        }
+
+        if (!cancelled) {
+          timer = setTimeout(pollOnce, 1400);
+        }
+      };
+
+      timer = setTimeout(pollOnce, 1200);
+    });
+  }
+
+  async completeBrowserHandoff(handoffId) {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const cred = await signInWithPopup(auth, provider);
+    const oauthCred = GoogleAuthProvider.credentialFromResult(cred);
+
+    await apiFetch('/api/auth/handoff/complete', {
+      method: 'POST',
+      authRequired: true,
+      body: {
+        handoffId,
+        googleIdToken: oauthCred?.idToken || '',
+        googleAccessToken: oauthCred?.accessToken || '',
+      },
+    });
+    return cred.user;
+  }
+
   async signInWithGoogle() {
     if (enforceLocalhostRedirectGuard()) return null;
 
-    if (window.lunarDesktop?.isElectron || window.lunarNativeBle) {
-      this.onAuthFallbackNeeded(getStandaloneSignInUrl(), 'native-shell');
-      throw new Error('Open LunarPeak in Browser to sign in with Google, or paste your Developer Key below.');
+    // Native macOS (.dmg), native iOS (.ipa), and GitHub Pages sign directly into Firebase Auth
+    // via single-use Google OAuth credential handoff on https://lunarpeak-studio.cloud.run
+    if (isNativeOrCrossOriginHandoffNeeded()) {
+      return this._signInViaOAuthHandoff();
     }
 
     const provider = new GoogleAuthProvider();
@@ -352,6 +516,7 @@ export class LunarCloudClient {
   }
 
   async signOutUser() {
+    this.cancelPendingHandoff();
     await signOut(auth);
   }
 
@@ -395,7 +560,7 @@ export class LunarCloudClient {
       return res;
     }
 
-    // Portable verification for native iOS .ipa / macOS .dmg shells
+    // Portable verification for native iOS .ipa / macOS .dmg shells even when offline from Google account
     const res = await apiFetch('/api/dev-key/verify-device', {
       method: 'POST',
       body: { developerKey },
@@ -418,7 +583,7 @@ export class LunarCloudClient {
         promoCode,
         paymentMethod,
         cardholderName,
-        returnOrigin: window.location.origin,
+        returnOrigin: isNativeOrCrossOriginHandoffNeeded() ? CONFIGURED_CLOUD_ORIGIN : window.location.origin,
       },
     });
     if (res.entitlements) {

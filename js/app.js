@@ -54,8 +54,11 @@ import {
 import {
   LunarCloudClient,
   enforceLocalhostRedirectGuard,
+  getPendingHandoffIdFromUrl,
   getStandaloneSignInUrl,
   isEmbeddedOrNativeWebview,
+  isNativeAppShell,
+  openExternalOrAuthUrl,
 } from './cloud.js';
 
 const PREFS_KEY = 'lunarpeak.prefs.v1';
@@ -119,6 +122,7 @@ let activeSpecialMood = null;
 let specialLedStep = 0;
 let checkoutMethod = 'card';
 let pendingOneTimeDevKey = '';
+let activeHandoffUrl = '';
 let cloudHydratedUid = '';
 let cloudState = {
   user: null,
@@ -169,6 +173,18 @@ const cloudClient = new LunarCloudClient({
     if (box && link) {
       link.href = url;
       box.hidden = false;
+    }
+  },
+  onHandoffStatus: ({ state, url }) => {
+    activeHandoffUrl = state === 'waiting' ? (url || '') : '';
+    const pendingBox = $('auth-handoff-pending');
+    if (pendingBox) {
+      pendingBox.hidden = state !== 'waiting';
+    }
+    const signInBtn = $('btn-google-signin');
+    if (signInBtn) {
+      signInBtn.disabled = state === 'waiting';
+      signInBtn.textContent = state === 'waiting' ? 'Waiting for Google Sign-In…' : 'Sign in with Google';
     }
   },
   onCloudProfileLoaded: (prof) => {
@@ -441,7 +457,7 @@ function renderAccountAndStoreModal() {
   if ($('account-signed-out')) $('account-signed-out').hidden = Boolean(u);
   if ($('account-signed-in')) $('account-signed-in').hidden = !u;
 
-  if (!u && isEmbeddedOrNativeWebview()) {
+  if (!u && !isNativeAppShell() && isEmbeddedOrNativeWebview()) {
     const fb = $('auth-browser-fallback');
     const link = $('link-open-browser-signin');
     if (fb && link) {
@@ -2955,6 +2971,45 @@ function bindEvents() {
     }
   });
 
+  $('btn-handoff-reopen')?.addEventListener('click', () => {
+    if (activeHandoffUrl) {
+      openExternalOrAuthUrl(activeHandoffUrl);
+    }
+  });
+
+  $('btn-handoff-cancel')?.addEventListener('click', () => {
+    cloudClient.cancelPendingHandoff();
+    showToast('Sign-in cancelled');
+  });
+
+  $('btn-handoff-google-continue')?.addEventListener('click', async () => {
+    const handoffId = getPendingHandoffIdFromUrl();
+    if (!handoffId) return;
+    const btn = $('btn-handoff-google-continue');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Connecting Google Account…';
+    }
+    try {
+      const user = await cloudClient.completeBrowserHandoff(handoffId);
+      if ($('handoff-modal-done')) $('handoff-modal-done').hidden = false;
+      if (btn) btn.hidden = true;
+      window.history.replaceState({}, '', window.location.pathname);
+      showToast(`Connected ${user.displayName || user.email} to LunarPeak!`);
+      setTimeout(() => {
+        try { window.close(); } catch {}
+      }, 900);
+    } catch (err) {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Continue with Google';
+      }
+      if (err?.code !== 'auth/popup-closed-by-user') {
+        showToast(err.message || 'Could not complete app sign-in');
+      }
+    }
+  });
+
   $('btn-google-signout')?.addEventListener('click', async () => {
     await cloudClient.signOutUser();
     enforceRoleEntitlements();
@@ -3022,7 +3077,12 @@ function bindEvents() {
       });
 
       if (res.mode === 'stripe_redirect' && res.checkoutUrl) {
-        window.location.assign(res.checkoutUrl);
+        if (isNativeAppShell()) {
+          openExternalOrAuthUrl(res.checkoutUrl);
+          showToast('Opened secure checkout — your pass syncs automatically once paid!');
+        } else {
+          window.location.assign(res.checkoutUrl);
+        }
         return;
       }
 
@@ -3877,6 +3937,11 @@ function setupDesktopIntegration() {
   if (desk?.onMenuAction) {
     desk.onMenuAction((action) => {
       if (action === 'open-connect') openModal('modal-connect');
+      else if (action === 'open-account') {
+        renderAccountAndStoreModal();
+        cloudClient.fetchStoreCatalog().catch(() => {});
+        openModal('modal-account');
+      }
       else if (action === 'toggle-heat') $('btn-heat-toggle')?.click();
       else if (action === 'demo-peak') connectSimulator('peakpro');
       else if (action === 'disconnect') disconnectCurrent();
@@ -3924,23 +3989,40 @@ function init() {
   renderAll();
   cloudClient.init();
 
+  if (getPendingHandoffIdFromUrl()) {
+    openModal('modal-app-handoff');
+  }
+
   if (!PuffcoBleDriver.isSupported()) {
     $('banner-desc-text').innerHTML =
-      '<strong>Bluetooth unavailable in this browser.</strong> On iPhone/iPad, open <code>iitzlunarttv.github.io/lunarpeak/</code> inside <strong>Path Browser</strong> or <strong>Bluefy</strong> (Safari blocks Web Bluetooth).';
+      '<strong>Bluetooth unavailable in this browser.</strong> On iPhone/iPad, install the native <strong>LunarPeak .ipa</strong> or open in <strong>Path Browser</strong> / <strong>Bluefy</strong>.';
   }
 
   appendLog({
     time: new Date(),
     level: 'info',
     msg: window.lunarDesktop?.isElectron
-      ? 'LunarPeak macOS Desktop ready (CoreBluetooth bridge active).'
-      : PuffcoBleDriver.isSupported()
-        ? 'Web Bluetooth API ready. Tap Connect or Try Live Simulator.'
-        : 'Web Bluetooth unavailable in this browser — open on iPhone in Path Browser or Bluefy, or use Live Simulator.',
+      ? 'LunarPeak v2.4.0 macOS Desktop ready (CoreBluetooth + Cloud Accounts active).'
+      : window.lunarNativeBle?.platform === 'ios'
+        ? 'LunarPeak v2.4.0 iOS Native ready (CoreBluetooth + Cloud Accounts active).'
+        : PuffcoBleDriver.isSupported()
+          ? 'LunarPeak v2.4.0 ready. Tap Connect or Try Live Simulator.'
+          : 'Web Bluetooth unavailable in this browser — use native iOS/macOS app, Path Browser / Bluefy, or Live Simulator.',
   });
 
-  // Register offline Service Worker only in browser mode (not inside Electron app bundle)
-  if (!window.lunarDesktop?.isElectron && 'serviceWorker' in navigator && location.protocol !== 'file:') {
+  // Inside native macOS (.dmg) and iOS (.ipa) shells, assets are local — unregister any old ServiceWorker caches!
+  if (isNativeAppShell()) {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        for (const r of regs) r.unregister().catch(() => {});
+      }).catch(() => {});
+    }
+    if ('caches' in window) {
+      caches.keys().then((keys) => {
+        for (const k of keys) caches.delete(k).catch(() => {});
+      }).catch(() => {});
+    }
+  } else if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 

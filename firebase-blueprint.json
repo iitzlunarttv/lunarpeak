@@ -357,6 +357,55 @@
         "createdBy",
         "createdAt"
       ]
+    },
+    "AuthHandoff": {
+      "title": "Single-Use Native App Google OAuth Handoff Session",
+      "description": "Server-only 5-minute single-use OAuth credential handoff record bridging Google Sign-In into native macOS and iOS apps.",
+      "type": "object",
+      "properties": {
+        "handoffId": {
+          "type": "string",
+          "description": "Random 128-bit hex handoff session ID",
+          "maxLength": 64
+        },
+        "secretSha256": {
+          "type": "string",
+          "description": "SHA-256 hex digest of client polling secret",
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "description": "Handoff status (pending or completed)",
+          "maxLength": 24
+        },
+        "googleIdToken": {
+          "type": "string",
+          "description": "Short-lived Google OAuth ID token deleted immediately on single-use poll",
+          "maxLength": 8192
+        },
+        "googleAccessToken": {
+          "type": "string",
+          "description": "Short-lived Google OAuth access token deleted immediately on single-use poll",
+          "maxLength": 4096
+        },
+        "createdAtMs": {
+          "type": "integer",
+          "description": "Epoch milliseconds of creation"
+        },
+        "expiresAtMs": {
+          "type": "integer",
+          "description": "Epoch milliseconds of 5-minute TTL expiration"
+        }
+      },
+      "required": [
+        "handoffId",
+        "secretSha256",
+        "status",
+        "googleIdToken",
+        "googleAccessToken",
+        "createdAtMs",
+        "expiresAtMs"
+      ]
     }
   },
   "firestore": {
@@ -383,6 +432,10 @@
     "/promoCodes/{codeId}": {
       "schema": "PromoCode",
       "description": "Strictly server-only Admin promo and VIP gift codes."
+    },
+    "/authHandoffs/{handoffId}": {
+      "schema": "AuthHandoff",
+      "description": "Strictly server-only 5-minute single-use Google OAuth credential handoff sessions."
     }
   }
 }

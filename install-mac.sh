@@ -5,7 +5,7 @@ set -euo pipefail
 LATEST_TAG="$(curl -fsSL https://api.github.com/repos/iitzlunarttv/lunarpeak/releases/latest 2>/dev/null | sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1 || true)"
 VERSION="${LATEST_TAG#v}"
 if [[ -z "$VERSION" ]]; then
-  VERSION="1.2.2"
+  VERSION="2.4.0"
 fi
 ARCH="$(uname -m)"
 

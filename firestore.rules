@@ -23,6 +23,7 @@ rules_version = '2';
 //            receiptNumber: string (1..40), createdAt: string (1..40)
 // 5. Collection developerKeys (ID: {userId}) — server-only salted SHA-256 Developer Key hash vault
 // 6. Collection promoCodes (ID: {codeId}) — server-only Admin VIP promo codes
+// 7. Collection authHandoffs (ID: {handoffId}) — server-only 5-minute single-use Google OAuth handoff sessions
 //
 // Access Matrix:
 // - userProfiles/{userId}: get/delete: owner (isOwner(userId)); list: none;
@@ -33,6 +34,7 @@ rules_version = '2';
 // - orders/{orderId}: get/list: owner (resource.data.ownerId == request.auth.uid); create/update/delete: server only (Admin SDK)
 // - developerKeys/{userId}: get/list/create/update/delete: server only (Admin SDK)
 // - promoCodes/{codeId}: get/list/create/update/delete: server only (Admin SDK)
+// - authHandoffs/{handoffId}: get/list/create/update/delete: server only (Admin SDK)
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -278,6 +280,34 @@ service cloud.firestore {
         && data.createdAt.size() <= 40;
     }
 
+    function isValidAuthHandoff(data) {
+      let allowed = [
+        'handoffId',
+        'secretSha256',
+        'status',
+        'googleIdToken',
+        'googleAccessToken',
+        'createdAtMs',
+        'expiresAtMs'
+      ];
+      return hasRequiredFields(data, allowed)
+        && hasOnlyAllowedFields(data, allowed)
+        && data.handoffId is string
+        && data.handoffId.size() >= 24
+        && data.handoffId.size() <= 64
+        && data.secretSha256 is string
+        && data.secretSha256.size() == 64
+        && data.status is string
+        && data.status.size() >= 1
+        && data.status.size() <= 24
+        && data.googleIdToken is string
+        && data.googleIdToken.size() <= 8192
+        && data.googleAccessToken is string
+        && data.googleAccessToken.size() <= 4096
+        && data.createdAtMs is int
+        && data.expiresAtMs is int;
+    }
+
     match /userProfiles/{userId} {
       allow get: if isOwner(userId);
       allow list: if false;
@@ -320,6 +350,12 @@ service cloud.firestore {
     match /promoCodes/{codeId} {
       allow get, list: if false;
       allow create, update: if false && isValidPromoCode(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /authHandoffs/{handoffId} {
+      allow get, list: if false;
+      allow create, update: if false && isValidAuthHandoff(request.resource.data);
       allow delete: if false;
     }
   }

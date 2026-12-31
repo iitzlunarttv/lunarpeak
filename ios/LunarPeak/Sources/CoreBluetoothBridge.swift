@@ -16,6 +16,8 @@ private let PUFFCO_SERVICE_SET: Set<String> = Set(PUFFCO_SERVICE_UUIDS.map { $0.
 
 final class CoreBluetoothBridge: NSObject, WKScriptMessageHandler, CBCentralManagerDelegate, CBPeripheralDelegate {
     weak var webView: WKWebView?
+    var onOpenAuthUrl: ((URL) -> Void)?
+    var onCloseAuthSheet: (() -> Void)?
 
     private let bleQueue = DispatchQueue(label: "com.iitzlunarttv.lunarpeak.iosble")
     private var central: CBCentralManager?
@@ -90,6 +92,12 @@ final class CoreBluetoothBridge: NSObject, WKScriptMessageHandler, CBCentralMana
         openBluetoothSettings: () => {
           try { window.webkit.messageHandlers.lunarBle.postMessage({ cmd: 'openSettings' }); } catch (e) {}
         },
+        openAuthUrl: (url) => {
+          try { window.webkit.messageHandlers.lunarBle.postMessage({ cmd: 'openAuthUrl', url: String(url || '') }); } catch (e) {}
+        },
+        closeAuthSheet: () => {
+          try { window.webkit.messageHandlers.lunarBle.postMessage({ cmd: 'closeAuthSheet' }); } catch (e) {}
+        },
         onEvent: (handler) => {
           listeners.add(handler);
           return () => listeners.delete(handler);
@@ -153,6 +161,23 @@ final class CoreBluetoothBridge: NSObject, WKScriptMessageHandler, CBCentralMana
                 if let url = URL(string: UIApplication.openSettingsURLString) {
                     UIApplication.shared.open(url)
                 }
+            }
+            return
+        }
+        if cmd == "openAuthUrl" {
+            let raw = body["url"] as? String ?? ""
+            if let url = URL(string: raw),
+               let scheme = url.scheme?.lowercased(),
+               (scheme == "https" || scheme == "http") {
+                DispatchQueue.main.async { [weak self] in
+                    self?.onOpenAuthUrl?(url)
+                }
+            }
+            return
+        }
+        if cmd == "closeAuthSheet" {
+            DispatchQueue.main.async { [weak self] in
+                self?.onCloseAuthSheet?()
             }
             return
         }

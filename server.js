@@ -193,9 +193,132 @@ let latestTelemetry = {
 app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
-    version: '2.3.0',
+    version: '2.4.0',
     stripeConfigured: Boolean(process.env.STRIPE_SECRET_KEY),
   });
+});
+
+// ---------- Native macOS / iOS / Cross-Origin Google OAuth Handoff ----------
+function isValidHandoffId(raw) {
+  return typeof raw === 'string' && /^[a-f0-9]{24,64}$/i.test(raw);
+}
+
+app.post('/api/auth/handoff/start', async (req, res) => {
+  const handoffId = String(req.body?.handoffId || '').trim().toLowerCase();
+  const secretSha256 = String(req.body?.secretSha256 || '').trim().toLowerCase();
+  if (!isValidHandoffId(handoffId) || !/^[a-f0-9]{64}$/.test(secretSha256)) {
+    res.status(400).json({ error: 'Invalid handoff parameters' });
+    return;
+  }
+
+  try {
+    const nowMs = Date.now();
+    await db.collection('authHandoffs').doc(handoffId).set({
+      handoffId,
+      secretSha256,
+      status: 'pending',
+      googleIdToken: '',
+      googleAccessToken: '',
+      createdAtMs: nowMs,
+      expiresAtMs: nowMs + 5 * 60_000,
+    });
+    res.json({ ok: true, handoffId });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to initialize app sign-in handoff' });
+  }
+});
+
+app.post('/api/auth/handoff/complete', requireAuth, async (req, res) => {
+  const handoffId = String(req.body?.handoffId || '').trim().toLowerCase();
+  const googleIdToken = String(req.body?.googleIdToken || '').trim();
+  const googleAccessToken = String(req.body?.googleAccessToken || '').trim();
+
+  if (!isValidHandoffId(handoffId)) {
+    res.status(400).json({ error: 'Invalid handoff ID' });
+    return;
+  }
+  if (!googleIdToken && !googleAccessToken) {
+    res.status(400).json({ error: 'Missing Google OAuth credential token' });
+    return;
+  }
+
+  try {
+    await db.runTransaction(async (tx) => {
+      const ref = db.collection('authHandoffs').doc(handoffId);
+      const snap = await tx.get(ref);
+      if (!snap.exists) {
+        throw new Error('Sign-in request expired or was already completed — tap Sign In inside the app again.');
+      }
+      const data = snap.data();
+      if (Number(data.expiresAtMs || 0) < Date.now()) {
+        tx.delete(ref);
+        throw new Error('Sign-in request expired — tap Sign In inside the app again.');
+      }
+      if (data.status !== 'pending') {
+        throw new Error('Sign-in request was already used.');
+      }
+      tx.set(ref, {
+        ...data,
+        status: 'completed',
+        googleIdToken: googleIdToken.slice(0, 8192),
+        googleAccessToken: googleAccessToken.slice(0, 4096),
+        expiresAtMs: Date.now() + 2 * 60_000,
+      });
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Could not complete sign-in handoff' });
+  }
+});
+
+app.post('/api/auth/handoff/poll', async (req, res) => {
+  const handoffId = String(req.body?.handoffId || '').trim().toLowerCase();
+  const secret = String(req.body?.secret || '').trim();
+  if (!isValidHandoffId(handoffId) || !/^[a-f0-9]{32,128}$/i.test(secret)) {
+    res.status(400).json({ error: 'Invalid poll parameters' });
+    return;
+  }
+
+  try {
+    const computedHash = crypto.createHash('sha256').update(secret).digest('hex');
+    const outcome = await db.runTransaction(async (tx) => {
+      const ref = db.collection('authHandoffs').doc(handoffId);
+      const snap = await tx.get(ref);
+      if (!snap.exists) {
+        return { httpStatus: 404, body: { error: 'Sign-in session not found or already used' } };
+      }
+      const data = snap.data();
+      if (Number(data.expiresAtMs || 0) < Date.now()) {
+        tx.delete(ref);
+        return { httpStatus: 410, body: { error: 'Sign-in session expired — tap Sign In again' } };
+      }
+
+      const expectedBuf = Buffer.from(String(data.secretSha256 || ''), 'hex');
+      const actualBuf = Buffer.from(computedHash, 'hex');
+      if (expectedBuf.length !== actualBuf.length || !crypto.timingSafeEqual(expectedBuf, actualBuf)) {
+        return { httpStatus: 403, body: { error: 'Invalid handoff secret' } };
+      }
+
+      if (data.status !== 'completed') {
+        return { httpStatus: 200, body: { status: 'pending' } };
+      }
+
+      // Single-use consumption: delete immediately upon delivery to the native app
+      tx.delete(ref);
+      return {
+        httpStatus: 200,
+        body: {
+          status: 'completed',
+          googleIdToken: data.googleIdToken || '',
+          googleAccessToken: data.googleAccessToken || '',
+        },
+      };
+    });
+
+    res.status(outcome.httpStatus).json(outcome.body);
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to poll sign-in handoff' });
+  }
 });
 
 app.get('/api/telemetry', (_req, res) => {

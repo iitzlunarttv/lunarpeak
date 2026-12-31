@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('lunarDesktop', {
   pushTelemetry: (payload) => ipcRenderer.send('telemetry-update', payload),
   openOverlayPreview: (url) => ipcRenderer.send('open-overlay-preview', url),
   openBluetoothSettings: () => ipcRenderer.send('open-bt-settings'),
+  openExternal: (url) => ipcRenderer.send('open-external-url', url),
+  focusApp: () => ipcRenderer.send('focus-app-window'),
 });
 
 // Unified Native Apple CoreBluetooth Bridge (bypasses Electron's broken macOS 15-27 Web Bluetooth)

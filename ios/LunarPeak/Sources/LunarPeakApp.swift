@@ -1,6 +1,7 @@
 import SwiftUI
 import WebKit
 import UIKit
+import SafariServices
 
 @main
 struct LunarPeakApp: App {
@@ -18,6 +19,7 @@ final class LunarWebViewController: UIViewController, WKNavigationDelegate, WKUI
     private var webView: WKWebView!
     private var localServer: LocalWebServer?
     private let bleBridge = CoreBluetoothBridge()
+    private weak var authSafariVC: SFSafariViewController?
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
 
@@ -25,6 +27,13 @@ final class LunarWebViewController: UIViewController, WKNavigationDelegate, WKUI
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 0.043, green: 0.051, blue: 0.071, alpha: 1.0)
         UIApplication.shared.isIdleTimerDisabled = true
+
+        bleBridge.onOpenAuthUrl = { [weak self] url in
+            self?.presentInAppSafari(url: url)
+        }
+        bleBridge.onCloseAuthSheet = { [weak self] in
+            self?.dismissInAppSafari()
+        }
 
         let contentController = WKUserContentController()
         let userScript = WKUserScript(
@@ -69,6 +78,45 @@ final class LunarWebViewController: UIViewController, WKNavigationDelegate, WKUI
                 }
             }
         }
+    }
+
+    private func presentInAppSafari(url: URL) {
+        let openBlock = { [weak self] in
+            guard let self = self else { return }
+            let safari = SFSafariViewController(url: url)
+            safari.preferredBarTintColor = UIColor(red: 0.043, green: 0.051, blue: 0.071, alpha: 1.0)
+            safari.preferredControlTintColor = UIColor(red: 0.886, green: 0.780, blue: 0.600, alpha: 1.0)
+            safari.modalPresentationStyle = .pageSheet
+            self.authSafariVC = safari
+            self.present(safari, animated: true)
+        }
+        if let existing = authSafariVC {
+            existing.dismiss(animated: false) {
+                openBlock()
+            }
+        } else {
+            openBlock()
+        }
+    }
+
+    private func dismissInAppSafari() {
+        if let existing = authSafariVC {
+            authSafariVC = nil
+            existing.dismiss(animated: true)
+        }
+    }
+
+    // Open target="_blank" and window.open() HTTPS URLs in SFSafariViewController
+    func webView(_ webView: WKWebView,
+                 createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction,
+                 windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = navigationAction.request.url,
+           let scheme = url.scheme?.lowercased(),
+           (scheme == "https" || scheme == "http") {
+            presentInAppSafari(url: url)
+        }
+        return nil
     }
 
     // Support JS confirm() & alert() natively inside iOS app

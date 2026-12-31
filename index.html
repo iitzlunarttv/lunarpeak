@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=2.3.0" />
+  <link rel="stylesheet" href="css/styles.css?v=2.4.0" />
 </head>
 <body>
   <div class="app-shell">
@@ -1224,6 +1224,16 @@
         <button class="btn btn-primary btn-block" id="btn-google-signin" type="button">
           Sign in with Google
         </button>
+        <div id="auth-handoff-pending" hidden style="margin-top:10px; padding:10px 12px; border-radius:12px; background:var(--bg-elevated); border:1px solid var(--border-subtle);">
+          <div class="scan-pulse" style="margin-bottom:8px;">
+            <span class="status-dot connecting"></span>
+            <span style="font-size:12px;">Finish Google Sign-In in the opened window to return here automatically…</span>
+          </div>
+          <div class="checkout-grid-2">
+            <button class="btn btn-secondary btn-sm" id="btn-handoff-reopen" type="button">Re-open Window</button>
+            <button class="btn btn-ghost btn-sm" id="btn-handoff-cancel" type="button">Cancel</button>
+          </div>
+        </div>
         <div id="auth-browser-fallback" hidden style="margin-top:10px;">
           <a id="link-open-browser-signin" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-block btn-sm">
             Open in Browser to Sign In
@@ -1331,8 +1341,27 @@
     </div>
   </div>
 
+  <!-- ==================== NATIVE APP SIGN-IN BRIDGE MODAL (?app_handoff=) ==================== -->
+  <div class="modal-backdrop" id="modal-app-handoff" role="dialog" aria-modal="true" aria-labelledby="modal-handoff-title">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 class="modal-title" id="modal-handoff-title">Sign In to LunarPeak App</h2>
+        <button class="icon-btn" type="button" data-close="modal-app-handoff" aria-label="Close">✕</button>
+      </div>
+      <p class="banner-desc" id="handoff-modal-desc" style="margin-bottom:14px;">
+        Tap <strong>Continue with Google</strong> below to connect your Google Account, Passes, Cloud Vault, and Developer Key directly into your LunarPeak app.
+      </p>
+      <button class="btn btn-primary btn-block" id="btn-handoff-google-continue" type="button">
+        Continue with Google
+      </button>
+      <div id="handoff-modal-done" hidden style="margin-top:12px; padding:12px; border-radius:12px; background:rgba(16,185,129,0.14); border:1px solid rgba(16,185,129,0.35); color:#6ee7b7; font-size:13px; text-align:center;">
+        <strong>✓ Signed in!</strong> Returning to LunarPeak automatically — you can close this window or tap Done.
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=2.3.0"></script>
+  <script type="module" src="js/app.js?v=2.4.0"></script>
 </body>
 </html>
