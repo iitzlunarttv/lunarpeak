@@ -1227,10 +1227,11 @@
         <div id="auth-handoff-pending" hidden style="margin-top:10px; padding:10px 12px; border-radius:12px; background:var(--bg-elevated); border:1px solid var(--border-subtle);">
           <div class="scan-pulse" style="margin-bottom:8px;">
             <span class="status-dot connecting"></span>
-            <span style="font-size:12px;">Finish Google Sign-In in the opened window to return here automatically…</span>
+            <span id="auth-handoff-status-text" style="font-size:12px;">Finish Google Sign-In in Safari/Browser, then switch back here to sign in automatically…</span>
           </div>
-          <div class="checkout-grid-2">
-            <button class="btn btn-secondary btn-sm" id="btn-handoff-reopen" type="button">Re-open Window</button>
+          <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:6px;">
+            <button class="btn btn-primary btn-sm" id="btn-handoff-copy" type="button">Copy Link</button>
+            <button class="btn btn-secondary btn-sm" id="btn-handoff-reopen" type="button">Open Browser</button>
             <button class="btn btn-ghost btn-sm" id="btn-handoff-cancel" type="button">Cancel</button>
           </div>
         </div>

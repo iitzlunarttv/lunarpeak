@@ -385,17 +385,32 @@ export class LunarCloudClient {
     });
 
     const handoffUrl = `${CONFIGURED_CLOUD_ORIGIN}/?app_handoff=${handoffId}`;
+    if (window.lunarNativeBle?.platform === 'ios' && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(handoffUrl).catch(() => {});
+    }
     const popupWin = openExternalOrAuthUrl(handoffUrl);
     this.onHandoffStatus({ state: 'waiting', url: handoffUrl });
 
     return new Promise((resolve, reject) => {
       let cancelled = false;
       let timer = null;
+      let pollingNow = false;
       const deadline = Date.now() + 5 * 60_000;
+
+      const onResume = () => {
+        if (!cancelled && document.visibilityState !== 'hidden') {
+          if (timer) clearTimeout(timer);
+          pollOnce();
+        }
+      };
+      document.addEventListener('visibilitychange', onResume);
+      window.addEventListener('focus', onResume);
 
       const cleanup = () => {
         cancelled = true;
         if (timer) clearTimeout(timer);
+        document.removeEventListener('visibilitychange', onResume);
+        window.removeEventListener('focus', onResume);
         if (this._activeHandoffCancel === cancelFn) {
           this._activeHandoffCancel = null;
         }
@@ -412,7 +427,7 @@ export class LunarCloudClient {
       this._activeHandoffCancel = cancelFn;
 
       const pollOnce = async () => {
-        if (cancelled) return;
+        if (cancelled || pollingNow) return;
         if (Date.now() > deadline) {
           cleanup();
           this.onHandoffStatus({ state: 'idle' });
@@ -420,6 +435,7 @@ export class LunarCloudClient {
           return;
         }
 
+        pollingNow = true;
         try {
           const res = await apiFetch('/api/auth/handoff/poll', {
             method: 'POST',
@@ -452,6 +468,8 @@ export class LunarCloudClient {
             reject(err);
             return;
           }
+        } finally {
+          pollingNow = false;
         }
 
         if (!cancelled) {
@@ -459,7 +477,7 @@ export class LunarCloudClient {
         }
       };
 
-      timer = setTimeout(pollOnce, 1200);
+      timer = setTimeout(pollOnce, 1000);
     });
   }
 

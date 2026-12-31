@@ -181,6 +181,12 @@ const cloudClient = new LunarCloudClient({
     if (pendingBox) {
       pendingBox.hidden = state !== 'waiting';
     }
+    const statusTxt = $('auth-handoff-status-text');
+    if (statusTxt && state === 'waiting') {
+      statusTxt.textContent = window.lunarNativeBle?.platform === 'ios'
+        ? 'Sign-in link copied! Open Safari & paste (or finish in sheet), then return here to sign in automatically.'
+        : 'Finish Google Sign-In in the opened browser window to return here automatically…';
+    }
     const signInBtn = $('btn-google-signin');
     if (signInBtn) {
       signInBtn.disabled = state === 'waiting';
@@ -2968,6 +2974,16 @@ function bindEvents() {
       if (err?.code !== 'auth/popup-closed-by-user') {
         showToast(err.message || 'Sign-in could not complete');
       }
+    }
+  });
+
+  $('btn-handoff-copy')?.addEventListener('click', async () => {
+    if (!activeHandoffUrl) return;
+    try {
+      await navigator.clipboard.writeText(activeHandoffUrl);
+      showToast('Sign-in link copied! Open Safari & paste to sign in.');
+    } catch {
+      showToast(activeHandoffUrl);
     }
   });
 

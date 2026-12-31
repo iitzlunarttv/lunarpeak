@@ -49,6 +49,7 @@
       "js/**/*",
       "electron/**/*",
       "!electron/macos-ble/**/*",
+      "!node_modules/**/*",
       "package.json"
     ],
     "mac": {
@@ -75,10 +76,15 @@
     },
     "dmg": {
       "title": "LunarPeak ${version}",
+      "backgroundColor": "#0b0d12",
+      "window": {
+        "width": 540,
+        "height": 360
+      },
       "sign": false,
       "contents": [
-        { "x": 140, "y": 170 },
-        { "x": 400, "y": 170, "type": "link", "path": "/Applications" }
+        { "x": 140, "y": 180 },
+        { "x": 400, "y": 180, "type": "link", "path": "/Applications" }
       ]
     }
   }
